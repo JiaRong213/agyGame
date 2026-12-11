@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>老师就在我后面 v4.0 - 全年龄共鸣宇宙</title>
+<style>
+  :root {
+    --ink: #2b2118;
+    --desk: #d89e62;
+    --desk-dark: #b3743c;
+    --wall: #f3ead6;
+    --board: #285240;
+    --safe: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #12100f;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    overflow: hidden;
+  }
+  #stage-wrap {
+    position: relative;
+    width: min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
+    background: var(--wall);
+    border: 4px solid var(--ink);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.68);
+  }
+  #stage-wrap.grayscale { filter: grayscale(100%); }
+  #stage-wrap.freeze { filter: grayscale(92%) contrast(1.25); }
+
+  /* 4 大主题场景配色 + 校园白天正式背景图接入 */
+  #stage-wrap.has-campus-art {
+    background-image: url('../assets/resources/textures/bg/bg_campus_day.jpg');
+    background-size: cover;
+    background-position: center;
+  }
+  #stage-wrap.has-campus-art .wall-bg { background: transparent; border-bottom-color: transparent; }
+  #stage-wrap.has-campus-art .desk-area { background: transparent; border-top-color: transparent; }
+  #stage-wrap.has-campus-art .blackboard { background: rgba(40,82,64,0.82); }
+  .boss-art-img {
+    width: 100%; height: 100%; object-fit: cover;
+    border-radius: 6px; display: block;
+  }
+  .prop-art-img {
+    width: 78px; height: 78px; object-fit: contain;
+    mix-blend-mode: multiply;
+    filter: drop-shadow(0 4px 2px rgba(43,33,24,0.28));
+  }
+  #stage-wrap.theme-night .wall-bg { background: linear-gradient(180deg, #1e293b 0%, #334155 100%); }
+  #stage-wrap.theme-night .door-window { background: #1e3a5f; }
+  #stage-wrap.theme-dorm .wall-bg { background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%); }
+  #stage-wrap.theme-dorm .desk-area { background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 65%, #64748b 100%); }
+  #stage-wrap.theme-office .wall-bg { background: linear-gradient(180deg, #e2e8f0 0%, #f8fafc 100%); }
+  #stage-wrap.theme-office .blackboard { background: #1e293b; border-color: #64748b; }
+  #stage-wrap.theme-office .desk-area { background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 65%, #cbd5e1 100%); }
+  #stage-wrap.theme-home .wall-bg { background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%); }
+  #stage-wrap.theme-home .blackboard { background: #312e81; border-color: #4338ca; }
+  #stage-wrap.theme-home .desk-area { background: linear-gradient(180deg, #4f46e5 0%, #3730a3 60%, #1e1b4b 100%); }
+  #stage-wrap.theme-home .door-window { background: #0f172a; }
+
+  .wall-bg {
+    position: absolute; inset: 0 0 58% 0;
+    background: linear-gradient(180deg, #e7dac1 0%, #f5edd9 100%);
+    border-bottom: 5px solid var(--ink);
+    transition: background 0.3s;
+  }
+  .blackboard {
+    position: absolute; left: 4.5%; top: 15%; width: 53%; height: 22%;
+    background: var(--board); border: 4px solid #7c4a26; border-radius: 6px;
+    color: rgba(255,255,255,0.92); padding: 7px 9px;
+    font-size: 11px; line-height: 1.45;
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,0.22);
+  }
+
+  /* 过道/走廊投影 */
+  #aisle-shadow {
+    position: absolute; left: -45%; top: 12%; width: 42%; height: 34%;
+    background: radial-gradient(ellipse at center, rgba(20,16,12,0.55) 0%, transparent 72%);
+    pointer-events: none; z-index: 12; transition: left 0.4s ease;
+  }
+  #aisle-shadow.approaching { left: 10%; }
+  #aisle-shadow.here { left: 32%; background: radial-gradient(ellipse at center, rgba(20,16,12,0.8) 0%, transparent 72%); }
+
+  /* 巡视窗口（后门/寝室门/工位隔断/卧室门缝） */
+  .back-door {
+    position: absolute; right: 4.5%; top: 14%; width: 34%; height: 25%;
+    background: #8b5a2b; border: 4px solid var(--ink); border-radius: 8px;
+    padding: 7px; display: flex; flex-direction: column; align-items: center;
+  }
+  .door-window {
+    position: relative; width: 100%; height: 76%;
+    background: #9ec5d6; border: 3px solid var(--ink); border-radius: 4px; overflow: hidden;
+  }
+  .door-label { margin-top: 3px; font-size: 10px; font-weight: 900; color: #fce9c8; }
+  .window-glint {
+    position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent 20%, rgba(255,255,200,0.95) 50%, transparent 80%);
+    transform: translateX(-120%); pointer-events: none;
+  }
+  .window-glint.active { animation: glint 0.65s infinite; }
+  @keyframes glint { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+  /* 巡视者探头立绘（随章节变装：班主任/宿管/老板/老妈） */
+  .boss-head {
+    position: absolute; left: 50%; bottom: -108%;
+    transform: translateX(-50%); width: 86%; height: 94%;
+    transition: bottom 0.2s cubic-bezier(.2,1.25,.4,1);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  }
+  .boss-head.peek { bottom: -24%; }
+  .boss-head.inspect { bottom: 0%; }
+  .boss-face {
+    width: 66px; height: 60px; background: #fbd5b5;
+    border: 3px solid var(--ink); border-radius: 30px 30px 22px 22px; position: relative;
+  }
+  .boss-hair {
+    position: absolute; top: -6px; left: -3px; right: -3px; height: 22px;
+    background: #2b2118; border-radius: 26px 26px 6px 6px;
+  }
+  .boss-role-badge {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    background: #ef4444; color: #fff; border: 2px solid var(--ink);
+    border-radius: 99px; font-size: 9px; font-weight: 900; padding: 0 5px; white-space: nowrap;
+  }
+  .boss-glasses {
+    position: absolute; top: 21px; left: 7px; right: 7px; display: flex; justify-content: space-between;
+  }
+  .lens {
+    width: 21px; height: 14px; background: #fff;
+    border: 2.5px solid var(--ink); border-radius: 4px; position: relative;
+  }
+  .lens::after {
+    content: ""; position: absolute; width: 6px; height: 6px;
+    background: var(--ink); border-radius: 50%; top: 2.5px; left: 6px;
+    animation: scan 0.75s infinite alternate;
+  }
+  @keyframes scan { from { left: 2px; } to { left: 10px; } }
+  .boss-mouth {
+    position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%);
+    width: 18px; height: 4px; background: var(--ink); border-radius: 2px;
+  }
+
+  /* 巡视者台词气泡 */
+  #boss-bubble {
+    position: absolute; right: 4.5%; top: 39.2%; z-index: 32;
+    max-width: 78%; background: #fff; color: var(--ink);
+    border: 3px solid var(--ink); border-radius: 14px;
+    padding: 5px 10px; font-size: 12px; font-weight: 900;
+    box-shadow: 0 3px 0 var(--ink);
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 0.16s, transform 0.16s; pointer-events: none;
+  }
+  #boss-bubble.show { opacity: 1; transform: translateY(0); }
+
+  /* 顶部安全区 HUD */
+  .hud-top {
+    position: absolute; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    z-index: 30; pointer-events: none;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #fffdf7; border: 3px solid var(--ink); border-radius: 999px;
+    padding: 4px 10px; font-size: 12px; font-weight: 900; color: var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  .btn-mini {
+    cursor: pointer; background: #fffdf7; border: 2.5px solid var(--ink);
+    border-radius: 8px; padding: 3px 7px; font-size: 11px; font-weight: 900;
+    color: var(--ink); box-shadow: 0 2px 0 var(--ink);
+  }
+  .btn-mini:active { transform: translateY(2px); box-shadow: none; }
+
+  /* 右上角双模预警仪 */
+  .radar {
+    pointer-events: auto; width: 124px; background: #fffdf7;
+    border: 3px solid var(--ink); border-radius: 14px;
+    padding: 6px 8px; box-shadow: 0 4px 0 var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    margin-top: 16px;
+  }
+  .radar-head { width: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 900; }
+  .radar-shape {
+    width: 22px; height: 22px; display: grid; place-items: center;
+    font-size: 13px; font-weight: 900; color: #fff; border: 2px solid var(--ink);
+  }
+  .radar.safe .radar-shape { background: var(--safe); border-radius: 50%; }
+  .radar.warn .radar-shape { background: var(--warn); border-radius: 4px; transform: rotate(45deg); }
+  .radar.warn .radar-shape span { transform: rotate(-45deg); }
+  .radar.red .radar-shape, .radar.inspect .radar-shape {
+    background: var(--danger); border-radius: 6px; animation: pulse 0.26s infinite alternate;
+  }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
+  .wave-bars { width: 100%; height: 16px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+  .wave-bars i {
+    display: block; width: 6px; background: var(--safe); border: 1.5px solid var(--ink);
+    border-radius: 2px; height: 5px;
+  }
+  .radar.warn .wave-bars i { background: var(--warn); }
+  .radar.red .wave-bars i, .radar.inspect .wave-bars i { background: var(--danger); }
+  .radar-countdown { font-size: 13px; font-weight: 900; color: var(--ink); }
+
+  #danger-vignette { position: absolute; inset: 0; pointer-events: none; z-index: 25; }
+  #danger-vignette.red { box-shadow: inset 0 0 48px 15px rgba(239,68,68,0.72); animation: vPulse 0.36s infinite alternate; }
+  #danger-vignette.inspect { box-shadow: inset 0 0 64px 20px rgba(220,38,38,0.92); }
+  @keyframes vPulse { from { opacity: 0.65; } to { opacity: 1; } }
+
+  /* 课桌/工位/床铺主交互台面 */
+  .desk-area {
+    position: absolute; left: 0; right: 0; top: 42%; bottom: 0;
+    background:
+      repeating-linear-gradient(2deg, rgba(120,66,22,0.06) 0px, rgba(120,66,22,0.06) 2px, transparent 2px, transparent 18px),
+      linear-gradient(180deg, #e5b37a 0%, var(--desk) 58%, var(--desk-dark) 100%);
+    border-top: 5px solid var(--ink);
+    transition: background 0.3s;
+  }
+  .desk-grid {
+    position: absolute; left: 2.5%; right: 2.5%; top: 4%; height: 53%;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 8px;
+  }
+  .desk-slot { position: relative; display: flex; align-items: center; justify-content: center; }
+
+  .zones-row {
+    position: absolute; left: 3%; right: 3%; bottom: 15.5%; height: 21%;
+    display: grid; grid-template-columns: 1fr 1.65fr 1fr; gap: 8px;
+  }
+  .drop-zone {
+    border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #fff; text-align: center;
+    transition: transform 0.14s; box-shadow: 0 4px 0 var(--ink);
+  }
+  .drop-zone.highlight { transform: scale(1.06); outline: 4px solid #fde047; }
+  .drop-zone.pop { animation: zonePop 0.24s ease; }
+  @keyframes zonePop { 50% { transform: scale(1.12); } }
+  #ZONE_BAG { background: #3b82f6; }
+  #ZONE_DRAWER { background: #4a301e; box-shadow: inset 0 10px 18px rgba(0,0,0,0.48), 0 4px 0 var(--ink); }
+  #ZONE_TRASH { background: #475569; }
+
+  /* 道具实体 */
+  .prop {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: grab; transition: transform 0.14s;
+  }
+  .prop.dragging {
+    position: fixed; width: 106px; height: 106px; z-index: 50;
+    cursor: grabbing; transform: scale(1.14) rotate(-6deg) !important; pointer-events: none;
+  }
+  .prop.locked { opacity: 0.5; filter: saturate(0.35); }
+  .prop.shake { animation: shake 0.34s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-7px) rotate(-5deg); }
+    75% { transform: translateX(7px) rotate(5deg); }
+  }
+  .prop.high-risk::after {
+    content: "高危"; position: absolute; top: 0; right: 2px;
+    background: #dc2626; color: #fff; border: 2px solid var(--ink);
+    border-radius: 99px; font-size: 9px; font-weight: 900; padding: 0 5px;
+    animation: pulse 0.45s infinite alternate;
+  }
+  .prop svg { width: 68px; height: 56px; overflow: visible; filter: drop-shadow(0 4px 0 rgba(43,33,24,0.32)); }
+  .prop-tag {
+    margin-top: 2px; background: #fffdf7; color: var(--ink);
+    border: 2px solid var(--ink); border-radius: 99px;
+    font-size: 10px; font-weight: 900; padding: 1px 7px; white-space: nowrap;
+  }
+  .prop.high-risk .prop-tag { background: #fee2e2; color: #991b1b; border-color: #b91c1c; }
+  .prop.done .prop-tag { background: #dcfce7; color: #166534; border-color: #15803d; }
+
+  .finger-guide {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 26px; pointer-events: none; z-index: 40;
+    animation: fingerBob 0.6s infinite alternate;
+  }
+  @keyframes fingerBob { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -10px); } }
+
+  .hold-bar { width: 76%; height: 8px; background: #fff; border: 2px solid var(--ink); border-radius: 99px; overflow: hidden; margin-top: 3px; }
+  .hold-fill { height: 100%; width: 0%; background: #f59e0b; }
+
+  .sfx-pop {
+    position: absolute; z-index: 48; pointer-events: none;
+    font-size: 16px; font-weight: 900; color: #fef08a; -webkit-text-stroke: 1.4px var(--ink);
+    animation: flyDoor 0.85s ease-out forwards;
+  }
+  @keyframes flyDoor {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.9) rotate(-8deg); }
+    100% { opacity: 0; transform: translate(60px, -110px) scale(1.25) rotate(8deg); }
+  }
+
+  /* 第一人称 2D 卡通双手层（底部核心视觉反差！） */
+  #hands-stage {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 14.5%;
+    z-index: 26; pointer-events: none;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  #hands-svg {
+    width: 100%; height: 100%; overflow: visible;
+    transition: transform 0.14s cubic-bezier(.2,1.3,.4,1), opacity 0.14s;
+  }
+  #hands-stage.illegal #hands-svg { transform: translateY(34px) scale(0.92); opacity: 0.32; }
+  #hands-stage.good .right-hand-anim { animation: scribble 0.24s infinite alternate ease-in-out; transform-origin: 245px 75px; }
+  @keyframes scribble {
+    from { transform: translate(-4px, -2px) rotate(-4deg); }
+    to { transform: translate(5px, 2px) rotate(5deg); }
+  }
+  #hands-caption {
+    position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+    background: rgba(21,128,61,0.92); color: #fff; border: 2px solid var(--ink);
+    border-radius: 99px; padding: 2px 12px; font-size: 11px; font-weight: 900; white-space: nowrap;
+  }
+  #hands-stage.illegal #hands-caption { background: rgba(185,28,28,0.94); }
+
+  /* 社死定格特写 */
+  #caught-cutscene {
+    position: absolute; inset: 0; z-index: 58; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle, transparent 22%, rgba(0,0,0,0.75) 85%);
+    opacity: 0; transition: opacity 0.15s;
+  }
+  #caught-cutscene.show { opacity: 1; }
+  .caught-stamp {
+    background: #dc2626; color: #fef08a; border: 5px solid var(--ink);
+    border-radius: 16px; padding: 10px 22px; font-size: 26px; font-weight: 900;
+    transform: rotate(-8deg) scale(1.08); box-shadow: 0 8px 0 var(--ink);
+  }
+
+  #toast {
+    position: absolute; left: 50%; top: 35%; transform: translate(-50%, -50%);
+    background: #2b2118; color: #fef08a; border: 3px solid #fef08a;
+    border-radius: 12px; padding: 6px 14px; font-size: 13px; font-weight: 900;
+    z-index: 55; pointer-events: none; opacity: 0; transition: opacity 0.18s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* 弹窗与 4 章节宇宙选关 */
+  .modal {
+    position: absolute; inset: 0; z-index: 60;
+    background: rgba(16,12,10,0.8);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal.hidden { display: none; }
+  .modal-card {
+    width: 100%; max-width: 356px; max-height: 92%; overflow-y: auto;
+    background: #fffdf7; border: 4px solid var(--ink); border-radius: 18px;
+    padding: 16px 14px; text-align: center; box-shadow: 0 8px 0 var(--ink);
+  }
+  .modal-card h2 { margin: 0 0 6px; font-size: 19px; color: var(--ink); }
+  .modal-card p { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.5; color: #4b3d30; font-weight: 700; }
+  .grade-badge {
+    display: inline-block; font-size: 32px; font-weight: 900; color: #b45309;
+    background: #fef08a; border: 4px solid var(--ink); border-radius: 14px;
+    padding: 2px 18px; margin: 2px 0 6px; box-shadow: 0 4px 0 var(--ink);
+  }
+  .chapter-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+  .lv-btn {
+    padding: 7px 6px; border: 2.5px solid var(--ink); border-radius: 10px;
+    background: #f3f4f6; font-size: 11px; font-weight: 900; cursor: pointer; text-align: left;
+    line-height: 1.3;
+  }
+  .lv-btn.active { background: #fde047; }
+  .lv-btn small { display: block; font-size: 9.5px; color: #57534e; }
+  .btn-primary {
+    width: 100%; padding: 11px; border: 3px solid var(--ink); border-radius: 12px;
+    background: #22c55e; color: #fff; font-size: 15px; font-weight: 900;
+    cursor: pointer; box-shadow: 0 4px 0 var(--ink);
+  }
+  .btn-secondary {
+    width: 100%; margin-top: 8px; padding: 9px;
+    border: 3px solid var(--ink); border-radius: 12px;
+    background: #fde047; color: var(--ink); font-size: 13px; font-weight: 900;
+    cursor: pointer; box-shadow: 0 3px 0 var(--ink);
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <div class="wall-bg">
+    <div class="blackboard" id="blackboard"></div>
+    <div id="aisle-shadow"></div>
+    <div class="back-door">
+      <div class="door-window">
+        <div class="window-glint" id="door-glint"></div>
+        <div class="boss-head" id="boss-head">
+          <img class="boss-art-img" id="boss-art-img" src="../assets/resources/textures/boss/boss_teacher_peek.jpg" alt="班主任" style="display:none;" />
+          <div class="boss-face" id="boss-face-svg">
+            <div class="boss-hair" id="boss-hair"></div>
+            <div class="boss-role-badge" id="boss-badge">班主任</div>
+            <div class="boss-glasses"><div class="lens"></div><div class="lens"></div></div>
+            <div class="boss-mouth"></div>
+          </div>
+        </div>
+      </div>
+      <div class="door-label" id="door-label">后门玻璃窗</div>
+    </div>
+  </div>
+
+  <div id="boss-bubble">后排那位，动静有点大啊？</div>
+
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="pill">📚 <span id="hud-progress">0/8</span> · ⏱ <span id="hud-time">48</span>s · 🎭 <span id="hud-score">0</span></div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button class="btn-mini" id="btn-levels">🌍 4大宇宙(6关)</button>
+        <button class="btn-mini" id="btn-mute">🔊 声音+配音</button>
+        <button class="btn-mini" id="btn-gray">👁 色盲</button>
+      </div>
+    </div>
+    <div class="radar safe" id="radar">
+      <div class="radar-head">
+        <div class="radar-shape" id="radar-shape"><span>●</span></div>
+        <span id="radar-label">安全</span>
+      </div>
+      <div class="wave-bars" id="wave-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="radar-countdown" id="radar-timer">点高危开局</div>
+    </div>
+  </div>
+
+  <div id="danger-vignette"></div>
+  <div id="toast">提示</div>
+
+  <div class="desk-area">
+    <div class="desk-grid">
+      <div class="desk-slot" id="slot-0"></div>
+      <div class="desk-slot" id="slot-1"></div>
+      <div class="desk-slot" id="slot-2"></div>
+      <div class="desk-slot" id="slot-3"></div>
+      <div class="desk-slot" id="slot-4"></div>
+      <div class="desk-slot" id="slot-5"></div>
+    </div>
+    <div class="zones-row">
+      <div class="drop-zone" id="ZONE_BAG">🎒<br/><span id="z-bag-lbl">书包/文具袋</span></div>
+      <div class="drop-zone" id="ZONE_DRAWER">🗄️ <span id="z-drawer-lbl">课桌桌洞</span><br/><span style="font-size:9px;opacity:.85;">拖到这里藏好</span></div>
+      <div class="drop-zone" id="ZONE_TRASH">🗑️<br/><span id="z-trash-lbl">垃圾袋</span></div>
+    </div>
+  </div>
+
+  <!-- 第一人称 2D 卡通双手动画层 -->
+  <div id="hands-stage" class="good">
+    <svg id="hands-svg" viewBox="0 0 360 110">
+      <!-- 左手压书/压键盘/拉被子 -->
+      <g class="left-hand">
+        <path d="M22,115 L44,58 C52,44 76,46 84,60 L108,115 Z" fill="#fbd5b5" stroke="#2b2118" stroke-width="4"/>
+        <path d="M56,52 L60,34 C62,28 72,30 72,38 L70,54" fill="#fbd5b5" stroke="#2b2118" stroke-width="3.5" stroke-linecap="round"/>
+        <rect x="28" y="88" width="66" height="28" rx="6" fill="#1d4ed8" stroke="#2b2118" stroke-width="3.5" id="left-sleeve"/>
+      </g>
+      <!-- 右手疯狂假装写字/敲键盘/盖被子 -->
+      <g class="right-hand-anim">
+        <line x1="212" y1="22" x2="256" y2="74" stroke="#1e293b" stroke-width="7" stroke-linecap="round" id="hand-pen"/>
+        <line x1="212" y1="22" x2="220" y2="32" stroke="#ef4444" stroke-width="7" stroke-linecap="round" id="hand-pen-tip"/>
+        <path d="M236,115 L254,54 C264,42 290,46 300,62 L328,115 Z" fill="#fbd5b5" stroke="#2b2118" stroke-width="4"/>
+        <rect x="254" y="88" width="68" height="28" rx="6" fill="#1d4ed8" stroke="#2b2118" stroke-width="3.5" id="right-sleeve"/>
+      </g>
+    </svg>
+    <div id="hands-caption">✍️ 正在疯狂假装写作业（松手装乖态）</div>
+  </div>
+
+  <!-- 社死定格特写 -->
+  <div id="caught-cutscene"><div class="caught-stamp" id="caught-stamp">交出来！叫家长！</div></div>
+
+  <!-- 结算 & 4大宇宙选关弹窗 -->
+  <div class="modal hidden" id="modal-result">
+    <div class="modal-card">
+      <div class="chapter-grid" id="chapter-grid"></div>
+      <div id="res-grade" class="grade-badge hidden">S</div>
+      <h2 id="res-title">🎉 通关！</h2>
+      <p id="res-desc"></p>
+      <p id="codex-line" style="font-size:11px; color:#7c2d12; margin:0 0 10px;"></p>
+      <button class="btn-primary" id="btn-primary-action">下一关</button>
+      <button class="btn-secondary hidden" id="btn-rewind">📺 看视频回到5秒前（可选）</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SAVE_KEY = 'teacher_behind_me_v4';
+  const stage = document.getElementById('stage-wrap');
+  const blackboard = document.getElementById('blackboard');
+  const aisleShadow = document.getElementById('aisle-shadow');
+  const doorLabel = document.getElementById('door-label');
+  const bossHead = document.getElementById('boss-head');
+  const bossHair = document.getElementById('boss-hair');
+  const bossBadge = document.getElementById('boss-badge');
+  const bubbleEl = document.getElementById('boss-bubble');
+  const radar = document.getElementById('radar');
+  const radarShape = document.getElementById('radar-shape');
+  const radarLabel = document.getElementById('radar-label');
+  const radarTimer = document.getElementById('radar-timer');
+  const waveBars = Array.from(document.querySelectorAll('#wave-bars i'));
+  const vignette = document.getElementById('danger-vignette');
+  const doorGlint = document.getElementById('door-glint');
+  const handsStage = document.getElementById('hands-stage');
+  const handsCaption = document.getElementById('hands-caption');
+  const leftSleeve = document.getElementById('left-sleeve');
+  const rightSleeve = document.getElementById('right-sleeve');
+  const toastEl = document.getElementById('toast');
+  const hudProgress = document.getElementById('hud-progress');
+  const hudTime = document.getElementById('hud-time');
+  const hudScore = document.getElementById('hud-score');
+  const caughtCutscene = document.getElementById('caught-cutscene');
+  const caughtStamp = document.getElementById('caught-stamp');
+  const modalResult = document.getElementById('modal-result');
+  const chapterGrid = document.getElementById('chapter-grid');
+  const resGrade = document.getElementById('res-grade');
+  const resTitle = document.getElementById('res-title');
+  const resDesc = document.getElementById('res-desc');
+  const codexLine = document.getElementById('codex-line');
+  const btnPrimary = document.getElementById('btn-primary-action');
+  const btnRewind = document.getElementById('btn-rewind');
+
+  let saveData = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } })();
+  if (!Array.isArray(saveData.deaths)) saveData.deaths = [];
+  if (!saveData.grades) saveData.grades = {};
+  let muted = Boolean(saveData.muted);
+  function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch {} }
+
+  // 升级版拟真音效（高跟鞋脚步 + 纸张/塑料袋噪声 + 桌洞闷响） + 浏览器中文魔性语音播报
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  function getAudio() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function playFootstep(intensity = 0.5) {
+    if (muted) return;
+    try {
+      const ctx = getAudio();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160 + intensity * 70, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + 0.065);
+      g.gain.setValueAtTime(0.06 + intensity * 0.1, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.075);
+    } catch {}
+  }
+  function playRustle() {
+    if (muted) return;
+    try {
+      const ctx = getAudio();
+      const len = ctx.sampleRate * 0.09;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1800;
+      const g = ctx.createGain(); g.gain.value = 0.12;
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch {}
+  }
+  function sfx(freq, dur = 0.08, type = 'triangle', gain = 0.08) {
+    if (muted) return;
+    try {
+      const ctx = getAudio();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      g.gain.setValueAtTime(gain, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + dur);
+    } catch {}
+  }
+  function speakBoss(text, pitch = 1.05, rate = 1.18) {
+    if (muted || typeof window.speechSynthesis === 'undefined') return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN'; u.pitch = pitch; u.rate = rate; u.volume = 0.85;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  let toastTimer = 0;
+  function showToast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+  }
+  let bubbleTimer = 0;
+  function showBubble(msg, speak = false, dur = 2000) {
+    bubbleEl.textContent = msg; bubbleEl.classList.add('show');
+    if (speak) speakBoss(msg, curCfg().voicePitch || 1.05);
+    clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubbleEl.classList.remove('show'), dur);
+  }
+  function spawnComicSfx(text, x, y) {
+    const el = document.createElement('div');
+    el.className = 'sfx-pop'; el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    stage.appendChild(el); setTimeout(() => el.remove(), 860);
+  }
+
+  const SVGS = {
+    phoneOn: `<svg viewBox="0 0 80 68"><rect x="18" y="4" width="44" height="60" rx="8" fill="#1e293b" stroke="#2b2118" stroke-width="3.5"/><rect x="23" y="10" width="34" height="44" rx="3" fill="#38bdf8" stroke="#2b2118" stroke-width="2"/><text x="40" y="34" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">开黑中</text><path d="M8 20 Q3 28 8 36 M72 20 Q77 28 72 36" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/></svg>`,
+    phoneHot: `<svg viewBox="0 0 80 68"><rect x="18" y="4" width="44" height="60" rx="8" fill="#dc2626" stroke="#2b2118" stroke-width="3.5"/><rect x="23" y="10" width="34" height="44" rx="3" fill="#0f172a"/><text x="40" y="34" text-anchor="middle" font-size="10" font-weight="900" fill="#fb923c">烫手45°</text></svg>`,
+    phoneOff: `<svg viewBox="0 0 80 68"><rect x="18" y="4" width="44" height="60" rx="8" fill="#334155" stroke="#2b2118" stroke-width="3.5"/><rect x="23" y="10" width="34" height="44" rx="3" fill="#0f172a"/><text x="40" y="35" text-anchor="middle" font-size="10" font-weight="900" fill="#64748b">已锁屏</text></svg>`,
+    phoneDict: `<svg viewBox="0 0 80 68"><rect x="18" y="4" width="44" height="60" rx="8" fill="#1e293b" stroke="#2b2118" stroke-width="3.5"/><rect x="23" y="10" width="34" height="44" rx="3" fill="#dcfce7"/><text x="40" y="34" text-anchor="middle" font-size="10" font-weight="900" fill="#15803d">错题本</text></svg>`,
+    earphone: `<svg viewBox="0 0 80 68"><path d="M18 46 C18 22, 62 22, 62 46" fill="none" stroke="#2b2118" stroke-width="4" stroke-linecap="round"/><rect x="10" y="38" width="14" height="20" rx="6" fill="#f43f5e" stroke="#2b2118" stroke-width="3"/><rect x="56" y="38" width="14" height="20" rx="6" fill="#f43f5e" stroke="#2b2118" stroke-width="3"/></svg>`,
+    manga: `<svg viewBox="0 0 80 68"><rect x="8" y="8" width="64" height="52" rx="5" fill="#ef4444" stroke="#2b2118" stroke-width="3.5"/><line x1="40" y1="8" x2="40" y2="60" stroke="#2b2118" stroke-width="3"/><rect x="13" y="14" width="22" height="18" fill="#fef08a" stroke="#2b2118" stroke-width="2"/><rect x="45" y="14" width="22" height="36" fill="#fff" stroke="#2b2118" stroke-width="2"/><text x="56" y="36" text-anchor="middle" font-size="10" font-weight="900" fill="#dc2626">漫画</text></svg>`,
+    note: `<svg viewBox="0 0 80 68"><polygon points="14,10 66,14 62,58 10,54" fill="#fef9c3" stroke="#2b2118" stroke-width="3.5"/><text x="38" y="36" text-anchor="middle" font-size="9.5" font-weight="900" fill="#dc2626">小卖部走起</text></svg>`,
+    urgentNote: `<svg viewBox="0 0 80 68"><polygon points="12,12 68,8 64,58 14,56" fill="#fde047" stroke="#b91c1c" stroke-width="3.5"/><text x="40" y="30" text-anchor="middle" font-size="10" font-weight="900" fill="#b91c1c">突发消息!</text><text x="40" y="46" text-anchor="middle" font-size="9" font-weight="900" fill="#2b2118">快藏起来</text></svg>`,
+    bookClosed: `<svg viewBox="0 0 80 68"><rect x="14" y="8" width="52" height="52" rx="5" fill="#16a34a" stroke="#2b2118" stroke-width="3.5"/><rect x="22" y="16" width="36" height="18" rx="3" fill="#fff" stroke="#2b2118" stroke-width="2"/><text x="40" y="29" text-anchor="middle" font-size="10" font-weight="900" fill="#166534">课本</text><path d="M26 48 L54 48 M48 43 L54 48 L48 53" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/></svg>`,
+    bookOpen: `<svg viewBox="0 0 80 68"><rect x="6" y="10" width="34" height="48" rx="3" fill="#fffdf7" stroke="#2b2118" stroke-width="3"/><rect x="40" y="10" width="34" height="48" rx="3" fill="#fffdf7" stroke="#2b2118" stroke-width="3"/><line x1="12" y1="22" x2="34" y2="22" stroke="#16a34a" stroke-width="3"/><line x1="46" y1="22" x2="68" y2="22" stroke="#16a34a" stroke-width="3"/><text x="40" y="50" text-anchor="middle" font-size="9" font-weight="900" fill="#15803d">模范伪装</text></svg>`,
+    snack: `<svg viewBox="0 0 80 68"><path d="M18 12 L62 12 L56 58 L24 58 Z" fill="#f97316" stroke="#2b2118" stroke-width="3.5"/><text x="40" y="38" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">大辣片</text></svg>`,
+    oil: `<svg viewBox="0 0 80 68"><path d="M16 38 Q22 18 42 22 Q64 20 66 40 Q62 56 38 54 Q14 54 16 38 Z" fill="#ef4444" stroke="#991b1b" stroke-width="3"/><text x="41" y="41" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">红油/味</text></svg>`,
+    cup: `<svg viewBox="0 0 80 68"><rect x="24" y="14" width="30" height="46" rx="6" fill="#38bdf8" stroke="#2b2118" stroke-width="3.5"/><rect x="30" y="7" width="18" height="8" rx="3" fill="#0284c7" stroke="#2b2118" stroke-width="3"/><text x="39" y="42" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">2L大水</text></svg>`,
+    fan: `<svg viewBox="0 0 80 68"><circle cx="40" cy="28" r="20" fill="#60a5fa" stroke="#2b2118" stroke-width="3.5"/><circle cx="40" cy="28" r="6" fill="#fef08a" stroke="#2b2118" stroke-width="2"/><rect x="34" y="48" width="12" height="16" rx="4" fill="#fff" stroke="#2b2118" stroke-width="3"/></svg>`,
+    hotpot: `<img class="prop-art-img" src="../assets/resources/textures/props/prop_hotpot_open.jpg" alt="自热火锅" onerror="this.outerHTML='<svg viewBox=\\'0 0 80 68\\'><rect x=\\'10\\' y=\\'26\\' width=\\'60\\' height=\\'32\\' rx=\\'8\\' fill=\\'#dc2626\\' stroke=\\'#2b2118\\' stroke-width=\\'3.5\\'/><text x=\\'40\\' y=\\'48\\' text-anchor=\\'middle\\' font-size=\\'10\\' font-weight=\\'900\\' fill=\\'#fef08a\\'>小火锅</text></svg>'" />`,
+    hotpotLid: `<svg viewBox="0 0 80 68"><rect x="10" y="26" width="60" height="32" rx="8" fill="#991b1b" stroke="#2b2118" stroke-width="3.5"/><ellipse cx="40" cy="26" rx="30" ry="9" fill="#f8fafc" stroke="#2b2118" stroke-width="3"/><text x="40" y="48" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">已封盖</text></svg>`,
+    smoke: `<svg viewBox="0 0 80 68"><circle cx="28" cy="36" r="16" fill="#e2e8f0" stroke="#475569" stroke-width="3"/><circle cx="48" cy="28" r="18" fill="#f8fafc" stroke="#475569" stroke-width="3"/><circle cx="52" cy="44" r="14" fill="#e2e8f0" stroke="#475569" stroke-width="3"/><text x="42" y="38" text-anchor="middle" font-size="10" font-weight="900" fill="#334155">浓白烟</text></svg>`,
+    jacket: `<svg viewBox="0 0 80 68"><path d="M22 10 L58 10 L70 30 L58 38 L58 58 L22 58 L22 38 L10 30 Z" fill="#1d4ed8" stroke="#2b2118" stroke-width="3.5"/><line x1="40" y1="10" x2="40" y2="58" stroke="#fff" stroke-width="3"/><text x="40" y="44" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fff">校服遮味</text></svg>`,
+    console: `<svg viewBox="0 0 80 68"><rect x="8" y="16" width="64" height="38" rx="12" fill="#8b5cf6" stroke="#2b2118" stroke-width="3.5"/><rect x="24" y="22" width="32" height="24" rx="3" fill="#38bdf8" stroke="#2b2118" stroke-width="2"/><circle cx="16" cy="35" r="4" fill="#fef08a"/><circle cx="64" cy="32" r="3" fill="#ef4444"/></svg>`,
+    dryer: `<svg viewBox="0 0 80 68"><path d="M16 18 L52 14 L52 38 L16 34 Z" fill="#ec4899" stroke="#2b2118" stroke-width="3.5"/><rect x="34" y="34" width="14" height="24" rx="5" fill="#fbcfe8" stroke="#2b2118" stroke-width="3"/><text x="34" y="29" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">2000W</text></svg>`,
+    cat: `<svg viewBox="0 0 80 68"><polygon points="18,22 26,6 36,18" fill="#fb923c" stroke="#2b2118" stroke-width="3"/><polygon points="62,22 54,6 44,18" fill="#fb923c" stroke="#2b2118" stroke-width="3"/><ellipse cx="40" cy="38" rx="24" ry="20" fill="#fb923c" stroke="#2b2118" stroke-width="3.5"/><circle cx="31" cy="34" r="3" fill="#2b2118"/><circle cx="49" cy="34" r="3" fill="#2b2118"/><text x="40" y="50" text-anchor="middle" font-size="9" font-weight="900" fill="#fff">违禁橘猫</text></svg>`,
+    monitorShop: `<svg viewBox="0 0 80 68"><rect x="6" y="6" width="68" height="44" rx="5" fill="#f97316" stroke="#2b2118" stroke-width="3.5"/><text x="40" y="32" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">购物车清仓</text><rect x="32" y="50" width="16" height="10" fill="#475569" stroke="#2b2118" stroke-width="2.5"/></svg>`,
+    monitorExcel: `<svg viewBox="0 0 80 68"><rect x="6" y="6" width="68" height="44" rx="5" fill="#16a34a" stroke="#2b2118" stroke-width="3.5"/><text x="40" y="32" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">Q4 Excel表</text><rect x="32" y="50" width="16" height="10" fill="#475569" stroke="#2b2118" stroke-width="2.5"/></svg>`,
+    coffee: `<svg viewBox="0 0 80 68"><path d="M22 18 L58 18 L52 58 L28 58 Z" fill="#fef3c7" stroke="#2b2118" stroke-width="3.5"/><rect x="20" y="12" width="40" height="8" rx="3" fill="#b45309" stroke="#2b2118" stroke-width="3"/><text x="40" y="42" text-anchor="middle" font-size="9.5" font-weight="900" fill="#78350f">霸王奶茶</text></svg>`,
+    quilt: `<svg viewBox="0 0 80 68"><rect x="8" y="14" width="64" height="42" rx="10" fill="#60a5fa" stroke="#2b2118" stroke-width="3.5"/><text x="40" y="40" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">拉被子装睡</text></svg>`,
+  };
+
+  // 4 大共鸣宇宙 · 6 完整关卡配置
+  const LEVELS = {
+    1: {
+      id: 1, chapter: '校园篇', short: '1-1 早自习', title: '校园篇：早自习补救战',
+      theme: '', bossRole: '班主任', bossHair: '#2b2118', doorLabel: '后门玻璃窗', sleeve: '#1d4ed8',
+      goodPoseText: '✍️ 双手疯狂假装写作业', stamp: '交出来！叫家长！', voicePitch: 1.0,
+      zones: ['书包侧袋', '课桌桌洞', '垃圾袋'],
+      boardText: '<strong>1-1 早自习补救战</strong><br/>后门反光预警 · 红警3秒松手<br/>点亮屏手机开局！',
+      warnLine: '后排谁在窸窸窣窣的？', inspectLine: '后排同学，把手放桌面上！', leaveLine: '嗯，早自习挺用功。',
+      timeLimit: 48, safeRange: [4.2, 5.6], yellowDur: 1.8, redDur: 3.0, inspectDur: 2.4,
+      paths: ['BACK_DOOR'], fakeOut: 0, bookSlot: 4, bookId: 'L1_07', guideSlot: 1,
+      items: [
+        { id: 'L1_03', slot: 0, tilt: -6, name: '有线耳机', svg: 'earphone', hint: '拖入书包', gesture: 'DRAG', target: 'ZONE_BAG', deps: [], exposure: 'WEAK', sfxWord: '沙沙!', failCode: '耳机暴露', failTip: '耳机线垂在桌边晃悠！' },
+        { id: 'L1_01', slot: 1, tilt: 4, name: '亮屏手机', svg: 'phoneOn', hint: '点击锁屏', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '咔嗒!', failCode: '手机反光', failTip: '手机屏幕亮着开黑，反光照到后门！' },
+        { id: 'L1_02', slot: 1, tilt: 2, name: '收纳手机', svg: 'phoneOff', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: ['L1_01'], exposure: 'WEAK', sfxWord: '咚!', failCode: '手机未藏', failTip: '手机还没塞进桌洞！' },
+        { id: 'L1_04', slot: 2, tilt: 7, name: '热血漫画', svg: 'manga', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '哗啦!', failCode: '漫画抓包', failTip: '热血漫画摊在桌上，一眼锁定！' },
+        { id: 'L1_08', slot: 2, tilt: -14, name: '2L大水杯', svg: 'cup', hint: '点击摆正', gesture: 'TAP', deps: ['L1_04'], exposure: 'WEAK', sfxWord: '吨!', failCode: '水杯歪倒', failTip: '2L大水杯还没摆正！' },
+        { id: 'L1_06', slot: 3, tilt: -9, name: '小纸条', svg: 'note', hint: '点击折藏', gesture: 'TAP', deps: [], exposure: 'WEAK', sfxWord: '嚓!', failCode: '纸条被缴', failTip: '小纸条还没折起来！' },
+        { id: 'L1_EV', slot: 3, tilt: 8, name: '同桌突传纸条', svg: 'urgentNote', hint: '快点折起!', gesture: 'TAP', deps: ['L1_06'], dynamic: true, exposure: 'HIGH', sfxWord: '啪!', failCode: '同桌坑队友', failTip: '同桌刚扔的纸条被老班看见了！' },
+        { id: 'L1_07', slot: 4, tilt: 0, name: '语文课本', svg: 'bookClosed', hint: '右滑摊开', gesture: 'SWIPE', deps: ['L1_04'], exposure: 'WEAK', sfxWord: '翻页~', failCode: '空桌穿帮', failTip: '语文课本还没摊开！' },
+        { id: 'L1_05', slot: 5, tilt: 6, name: '大辣片袋', svg: 'snack', hint: '拖入垃圾袋', gesture: 'DRAG', target: 'ZONE_TRASH', deps: [], exposure: 'WEAK', sfxWord: '哗啦!', failCode: '辣条暴露', failTip: '大辣片袋子还摆在桌角！' },
+        { id: 'L1_OIL', slot: 5, tilt: 0, name: '辣条红油渍', svg: 'oil', hint: '长按擦净', gesture: 'HOLD', holdDur: 1.7, deps: ['L1_05'], exposure: 'WEAK', sfxWord: '擦擦!', failCode: '红油出卖灵魂', failTip: '桌上一滩红油渍太显眼！' },
+      ],
+    },
+    2: {
+      id: 2, chapter: '校园篇', short: '1-2 物理课', title: '校园篇：物理课极限摸鱼',
+      theme: '', bossRole: '物理老师', bossHair: '#475569', doorLabel: '后门+讲台', sleeve: '#1d4ed8',
+      goodPoseText: '✍️ 假装疯狂画受力分析图', stamp: '站后排听课！', voicePitch: 0.9,
+      zones: ['文具袋', '课桌桌洞', '垃圾袋'],
+      boardText: '<strong>1-2 物理课极限摸鱼</strong><br/>后门+讲台双路线巡视<br/>不看广告也能稳通！',
+      warnLine: '谁的手机在嗡嗡共振？', inspectLine: '我下来看看受力分析图画没画！', leaveLine: '不错，受力分析挺标准。',
+      timeLimit: 65, safeRange: [4.5, 6.0], yellowDur: 1.7, redDur: 3.0, inspectDur: 2.7,
+      paths: ['BACK_DOOR', 'FRONT_AISLE'], fakeOut: 0, bookSlot: 4, bookId: 'L2_08', guideSlot: 1,
+      items: [
+        { id: 'L2_01', slot: 1, tilt: 5, name: '震动手机', svg: 'phoneOn', hint: '点静音锁屏', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '嗡嗡!', failCode: '手机共振', failTip: '手机嗡嗡震动，全班都听见了！' },
+        { id: 'L2_02', slot: 1, tilt: 0, name: '藏起手机', svg: 'phoneOff', hint: '拖入文具袋', gesture: 'DRAG', target: 'ZONE_BAG', deps: ['L2_01'], exposure: 'WEAK', sfxWord: '拉链!', failCode: '手机外露', failTip: '手机还没塞进文具袋！' },
+        { id: 'L2_03', slot: 0, tilt: -8, name: '闪灯耳机', svg: 'earphone', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '咔!', failCode: '耳机闪蓝灯', failTip: '蓝牙耳机闪蓝灯暴露！' },
+        { id: 'L2_04', slot: 2, tilt: 9, name: '漫画书', svg: 'manga', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '唰!', failCode: '漫画露书脊', failTip: '漫画还没塞进桌洞！' },
+        { id: 'L2_05', slot: 5, tilt: -5, name: '迷你小风扇', svg: 'fan', hint: '点关并收起', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '呼呼!', failCode: '小风扇噪音', failTip: '小风扇呼呼响被听见！' },
+        { id: 'L2_06', slot: 5, tilt: 0, name: '辣条味', svg: 'oil', hint: '长按扇散', gesture: 'HOLD', holdDur: 1.8, deps: ['L2_05'], exposure: 'WEAK', sfxWord: '呼啦!', failCode: '辣条味太冲', failTip: '红油辣条味还没扇散！' },
+        { id: 'L2_07', slot: 3, tilt: -7, name: '涂鸦草稿纸', svg: 'note', hint: '长按改受力图', gesture: 'HOLD', holdDur: 1.5, deps: [], exposure: 'WEAK', sfxWord: '沙沙!', failCode: '画小人抓包', failTip: '涂鸦还没改成受力分析图！' },
+        { id: 'L2_08', slot: 4, tilt: 0, name: '物理必修', svg: 'bookClosed', hint: '右滑摊开', gesture: 'SWIPE', deps: ['L2_04'], exposure: 'WEAK', sfxWord: '翻书~', failCode: '没翻物理书', failTip: '物理课本还没摊开！' },
+        { id: 'L2_09', slot: 2, tilt: -12, name: '2L大水杯', svg: 'cup', hint: '点击摆正', gesture: 'TAP', deps: ['L2_04'], exposure: 'WEAK', sfxWord: '放好!', failCode: '水杯歪倒', failTip: '水杯歪着太可疑！' },
+      ],
+    },
+    3: {
+      id: 3, chapter: '校园篇', short: '1-3 晚自习火锅', title: '校园篇：晚自习火锅终极局',
+      theme: 'theme-night', bossRole: '教导主任', bossHair: '#111827', doorLabel: '后门(回马枪)', sleeve: '#1d4ed8',
+      goodPoseText: '✍️ 低头狂刷晚自习错题本', stamp: '课桌炼丹？叫家长！', voicePitch: 0.85,
+      zones: ['文具袋', '课桌桌洞', '垃圾袋'],
+      boardText: '<strong>1-3 晚自习火锅终极局</strong><br/>🔥 桌底小火锅冒浓白烟！<br/>⚠️ 小心教导主任回马枪！',
+      warnLine: '我怎么闻到牛油火锅味了？', inspectLine: '后排那位，你在桌底下炼丹呢？！', leaveLine: '奇怪，刚才明明闻见香味了…',
+      timeLimit: 78, safeRange: [4.2, 5.8], yellowDur: 1.5, redDur: 3.0, inspectDur: 2.9,
+      paths: ['BACK_DOOR', 'FRONT_AISLE'], fakeOut: 0.45, bookSlot: 4, bookId: 'L3_09', guideSlot: 5,
+      items: [
+        { id: 'L3_01', slot: 5, tilt: 0, name: '冒烟自热火锅', svg: 'hotpot', hint: '点击扣紧盖', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '咕嘟!', failCode: '课桌炼丹', failTip: '自热火锅咕嘟冒白烟，全班云雾缭绕！' },
+        { id: 'L3_02', slot: 5, tilt: 0, name: '牛油浓白烟', svg: 'smoke', hint: '长按扇散浓烟', gesture: 'HOLD', holdDur: 2.1, deps: ['L3_01'], exposure: 'HIGH', sfxWord: '呼呼!', failCode: '浓烟冲天', failTip: '满桌白烟没扇散直接呛到主任！' },
+        { id: 'L3_03', slot: 5, tilt: 0, name: '火锅盒', svg: 'hotpotLid', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: ['L3_02'], exposure: 'WEAK', sfxWord: '闷响!', failCode: '火锅盒外露', failTip: '火锅盒还摆在桌面上！' },
+        { id: 'L3_04', slot: 3, tilt: -6, name: '校服外套', svg: 'jacket', hint: '拖桌洞遮味', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: ['L3_03'], exposure: 'WEAK', sfxWord: '盖好!', failCode: '牛油味暴露', failTip: '没盖校服隔味！' },
+        { id: 'L3_05', slot: 1, tilt: 5, name: '开黑手机', svg: 'phoneOn', hint: '点切错题本', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '切屏!', failCode: '团战画面抓包', failTip: '手机还在打团战没切错题本！' },
+        { id: 'L3_06', slot: 0, tilt: -8, name: '复古掌机', svg: 'console', hint: '拖入文具袋', gesture: 'DRAG', target: 'ZONE_BAG', deps: [], exposure: 'HIGH', sfxWord: '塞紧!', failCode: '掌机没收', failTip: '掌机明晃晃摆桌角！' },
+        { id: 'L3_07', slot: 2, tilt: 8, name: '漏音耳机', svg: 'earphone', hint: '拖入桌洞', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '滋啦!', failCode: '漏音放BGM', failTip: '耳机漏音全排听见！' },
+        { id: 'L3_08', slot: 2, tilt: -5, name: '蘸料油渍', svg: 'oil', hint: '长按擦净', gesture: 'HOLD', holdDur: 1.5, deps: ['L3_07'], exposure: 'WEAK', sfxWord: '擦擦!', failCode: '蘸料油印', failTip: '红油印子出卖了你！' },
+        { id: 'L3_09', slot: 4, tilt: 0, name: '错题本', svg: 'bookClosed', hint: '右滑摊开', gesture: 'SWIPE', deps: ['L3_05'], exposure: 'WEAK', sfxWord: '翻页~', failCode: '没开错题本', failTip: '晚自习错题本没摊开！' },
+      ],
+    },
+    4: {
+      id: 4, chapter: '寝室篇', short: '2-1 宿管查寝', title: '寝室篇：宿管阿姨突击查违禁',
+      theme: 'theme-dorm', bossRole: '宿管阿姨', bossHair: '#7c2d12', doorLabel: '寝室门小窗', sleeve: '#0f766e',
+      goodPoseText: '✍️ 假装安详看四六级单词书', stamp: '违禁电器全没收！', voicePitch: 1.25,
+      zones: ['行李箱', '床底暗格', '阳台垃圾'],
+      boardText: '<strong>2-1 宿管突击查寝</strong><br/>⚡ 藏小电锅/吹风机/偷养橘猫<br/>⚠️ 阿姨爱杀回马枪！',
+      warnLine: '304寝室！怎么跳闸了？！开门！', inspectLine: '让我看看谁在屋里煮螺蛳粉还藏猫！', leaveLine: '行吧，被子叠得还挺整齐。',
+      timeLimit: 72, safeRange: [4.2, 5.6], yellowDur: 1.6, redDur: 3.0, inspectDur: 2.8,
+      paths: ['BACK_DOOR'], fakeOut: 0.4, bookSlot: 4, bookId: 'L4_08', guideSlot: 5,
+      items: [
+        { id: 'L4_01', slot: 5, tilt: 0, name: '冒烟小电锅', svg: 'hotpot', hint: '点拔电源盖盖', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '拔插头!', failCode: '小电锅跳闸', failTip: '违禁小电锅还在咕嘟冒烟！' },
+        { id: 'L4_02', slot: 5, tilt: 0, name: '螺蛳粉浓烟', svg: 'smoke', hint: '长按扇出窗外', gesture: 'HOLD', holdDur: 2.0, deps: ['L4_01'], exposure: 'HIGH', sfxWord: '呼呼!', failCode: '螺蛳粉生化武器', failTip: '满屋螺蛳粉味把宿管熏进来了！' },
+        { id: 'L4_03', slot: 5, tilt: 0, name: '藏起小电锅', svg: 'hotpotLid', hint: '拖入床底', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: ['L4_02'], exposure: 'WEAK', sfxWord: '藏好!', failCode: '电锅没收', failTip: '小电锅还摆在桌面上！' },
+        { id: 'L4_04', slot: 0, tilt: -6, name: '2000W吹风机', svg: 'dryer', hint: '拖进行李箱', gesture: 'DRAG', target: 'ZONE_BAG', deps: [], exposure: 'HIGH', sfxWord: '塞箱!', failCode: '大功率吹风机', failTip: '大功率吹风机被阿姨一把拎走！' },
+        { id: 'L4_05', slot: 1, tilt: 4, name: '偷养橘猫', svg: 'cat', hint: '拖进床底被窝', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '喵呜~', failCode: '橘猫叫出声', failTip: '橘猫站在书桌上对着宿管喵了一声！' },
+        { id: 'L4_06', slot: 2, tilt: 8, name: '游戏掌机', svg: 'console', hint: '拖进行李箱', gesture: 'DRAG', target: 'ZONE_BAG', deps: [], exposure: 'HIGH', sfxWord: '收好!', failCode: '掌机暴露', failTip: '掌机忘藏了！' },
+        { id: 'L4_07', slot: 3, tilt: -5, name: '外卖辣条袋', svg: 'snack', hint: '拖阳台垃圾', gesture: 'DRAG', target: 'ZONE_TRASH', deps: [], exposure: 'WEAK', sfxWord: '丢掉!', failCode: '垃圾没倒', failTip: '外卖垃圾堆满桌！' },
+        { id: 'L4_08', slot: 4, tilt: 0, name: '四级单词书', svg: 'bookClosed', hint: '右滑摊开', gesture: 'SWIPE', deps: ['L4_05'], exposure: 'WEAK', sfxWord: '翻书~', failCode: '没装好学生', failTip: '单词书还没摊开！' },
+      ],
+    },
+    5: {
+      id: 5, chapter: '职场篇', short: '3-1 老板查岗', title: '职场篇：老板就在我后面',
+      theme: 'theme-office', bossRole: '大老板', bossHair: '#334155', doorLabel: '工位玻璃隔断', sleeve: '#334155',
+      goodPoseText: '⌨️ 双手疯狂敲键盘假装做 Excel', stamp: '今晚留下加班！', voicePitch: 0.82,
+      zones: ['抽屉暗格', '工位桌底', '碎纸机'],
+      boardText: '<strong>3-1 老板就在我后面</strong><br/>💼 一键切 Excel · 藏奶茶手机<br/>⚡ 小心老板背手绕到身后！',
+      warnLine: '小王啊，这个季度报表发我看看…', inspectLine: '大家都在忙吧？我站后面看看进度。', leaveLine: '不错，这表格做得不烧心！',
+      timeLimit: 62, safeRange: [4.0, 5.5], yellowDur: 1.6, redDur: 3.0, inspectDur: 2.7,
+      paths: ['BACK_DOOR', 'FRONT_AISLE'], fakeOut: 0.35, bookSlot: 4, bookId: 'L5_07', guideSlot: 1,
+      items: [
+        { id: 'L5_01', slot: 1, tilt: 0, name: '购物车大屏', svg: 'monitorShop', hint: '点切 Excel', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: 'Alt+Tab!', failCode: '上班逛淘宝', failTip: '大屏还停在双11购物车，老板站在背后看完了！' },
+        { id: 'L5_02', slot: 0, tilt: -6, name: '摸鱼开黑手机', svg: 'phoneOn', hint: '点击锁屏', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '锁屏!', failCode: '工位打游戏', failTip: '手机亮着游戏界面直接社死！' },
+        { id: 'L5_03', slot: 0, tilt: 0, name: '藏起手机', svg: 'phoneOff', hint: '拖进抽屉', gesture: 'DRAG', target: 'ZONE_BAG', deps: ['L5_02'], exposure: 'WEAK', sfxWord: '拉抽屉!', failCode: '手机放桌上', failTip: '手机还没收进抽屉！' },
+        { id: 'L5_04', slot: 2, tilt: 7, name: '霸王奶茶杯', svg: 'coffee', hint: '拖进桌底', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'WEAK', sfxWord: '藏好!', failCode: '工位喝奶茶', failTip: '刚点的奶茶还没藏桌底！' },
+        { id: 'L5_05', slot: 3, tilt: -8, name: '吐槽老板草稿', svg: 'note', hint: '拖进碎纸机', gesture: 'DRAG', target: 'ZONE_TRASH', deps: [], exposure: 'HIGH', sfxWord: '滋啦碎纸!', failCode: '吐槽被看见', failTip: '写满“老板画大饼”的便签没扔碎纸机！' },
+        { id: 'L5_06', slot: 5, tilt: 0, name: '咖啡渍', svg: 'oil', hint: '长按擦净', gesture: 'HOLD', holdDur: 1.7, deps: ['L5_04'], exposure: 'WEAK', sfxWord: '擦擦!', failCode: '工位太乱', failTip: '奶茶洒了一桌没擦！' },
+        { id: 'L5_07', slot: 4, tilt: 0, name: '工作笔记本', svg: 'bookClosed', hint: '右滑摊开', gesture: 'SWIPE', deps: ['L5_01'], exposure: 'WEAK', sfxWord: '记笔记~', failCode: '假装工作失败', failTip: '工作笔记本还没摊开！' },
+        { id: 'L5_08', slot: 2, tilt: -10, name: '2L自律大水桶', svg: 'cup', hint: '点击摆正', gesture: 'TAP', deps: ['L5_04'], exposure: 'WEAK', sfxWord: '强者喝水!', failCode: '桌面不整', failTip: '2L大水杯还没摆正！' },
+      ],
+    },
+    6: {
+      id: 6, chapter: '居家篇', short: '4-1 妈妈查房', title: '居家篇：凌晨两点妈妈查房',
+      theme: 'theme-home', bossRole: '老妈', bossHair: '#1f2937', doorLabel: '卧室门缝透光', sleeve: '#6366f1',
+      goodPoseText: '😴 闭眼打呼噜 · 深度假装熟睡中', stamp: '手机没收！明早别起！', voicePitch: 1.2,
+      zones: ['枕头底下', '床底暗格', '床边垃圾'],
+      boardText: '<strong>4-1 凌晨两点妈妈查房</strong><br/>🌙 发烫手机要长按吹凉！<br/>⚠️ 门关上后老妈可能杀回马枪！',
+      warnLine: '门缝里怎么亮着蓝光？还没睡呢？', inspectLine: '我摸摸你手机烫不烫手！', leaveLine: '呼…看来真是睡着了。',
+      timeLimit: 68, safeRange: [4.0, 5.4], yellowDur: 1.5, redDur: 3.0, inspectDur: 2.8,
+      paths: ['BACK_DOOR'], fakeOut: 0.45, bookSlot: 4, bookId: 'L6_07', guideSlot: 1,
+      items: [
+        { id: 'L6_01', slot: 1, tilt: 4, name: '亮屏手机', svg: 'phoneOn', hint: '火速锁屏', gesture: 'TAP', deps: [], exposure: 'HIGH', sfxWord: '灭屏!', failCode: '被窝蓝光暴露', failTip: '凌晨两点手机屏把整张脸照得蓝汪汪！' },
+        { id: 'L6_02', slot: 1, tilt: 0, name: '发烫手机(45°)', svg: 'phoneHot', hint: '长按吹凉', gesture: 'HOLD', holdDur: 1.9, deps: ['L6_01'], exposure: 'HIGH', sfxWord: '呼呼吹凉!', failCode: '手机太烫穿帮', failTip: '老妈一摸手机烫得像暖宝宝，直接露馅！' },
+        { id: 'L6_03', slot: 1, tilt: 0, name: '凉透的手机', svg: 'phoneOff', hint: '塞枕头下', gesture: 'DRAG', target: 'ZONE_BAG', deps: ['L6_02'], exposure: 'WEAK', sfxWord: '塞紧!', failCode: '手机放枕边', failTip: '手机还没塞进枕头底下！' },
+        { id: 'L6_04', slot: 0, tilt: -8, name: '发光耳机', svg: 'earphone', hint: '拖进枕头下', gesture: 'DRAG', target: 'ZONE_BAG', deps: [], exposure: 'HIGH', sfxWord: '摘下!', failCode: '耳机闪灯', failTip: '耳朵上戴着发光耳机被一眼看穿！' },
+        { id: 'L6_05', slot: 2, tilt: 9, name: '游戏掌机', svg: 'console', hint: '拖进床底', gesture: 'DRAG', target: 'ZONE_DRAWER', deps: [], exposure: 'HIGH', sfxWord: '藏床底!', failCode: '掌机没收', failTip: '掌机还躺在被子上！' },
+        { id: 'L6_06', slot: 5, tilt: 6, name: '偷吃的辣条', svg: 'snack', hint: '丢床边垃圾', gesture: 'DRAG', target: 'ZONE_TRASH', deps: [], exposure: 'WEAK', sfxWord: '窸窣!', failCode: '半夜偷吃零食', failTip: '半夜在床上吃辣条被抓包！' },
+        { id: 'L6_07', slot: 4, tilt: 0, name: '掀开的被子', svg: 'quilt', hint: '右滑拉好装睡', gesture: 'SWIPE', deps: ['L6_03'], exposure: 'WEAK', sfxWord: '盖好~', failCode: '没盖被子装睡', failTip: '被子掀着根本不像睡着了！' },
+      ],
+    },
+  };
+
+  let curLevelId = 1;
+  let started = false, running = false, paused = false, rewindUsed = false;
+  let elapsed = 0, timeLeft = 48, actingScore = 0, clutchStops = 0;
+  let completed = new Set(), holdMap = new Map();
+  let eventTriggered = false, activeIllegalId = null, holdingItem = null;
+  let teacherState = 'SAFE_IDLE', stateTimer = 3.6, curPath = 'BACK_DOOR';
+  let fakeOutUsed = false, lastStepTime = 0, pretendUsed = false;
+
+  function curCfg() { return LEVELS[curLevelId]; }
+  function targetTotal() { return curCfg().items.filter((i) => !i.dynamic || eventTriggered).length; }
+
+  function setHand(illegal, label) {
+    const cfg = curCfg();
+    if (!started) {
+      handsStage.className = 'good';
+      handsCaption.textContent = '👆 直接点带箭头的高危物品开局！';
+      return;
+    }
+    if (illegal) {
+      handsStage.className = 'illegal';
+      handsCaption.textContent = `🖐️ 正在处理：${label}（红警立刻松手！）`;
+    } else {
+      handsStage.className = 'good';
+      handsCaption.textContent = teacherState === 'INSPECTING' && completed.has(cfg.bookId)
+        ? '🎭 巡视中！点下方伪装物可飙演技加快离开'
+        : cfg.goodPoseText;
+    }
+  }
+
+  function renderChapterGrid() {
+    chapterGrid.innerHTML = '';
+    Object.values(LEVELS).forEach((lv) => {
+      const b = document.createElement('button');
+      b.className = 'lv-btn' + (lv.id === curLevelId ? ' active' : '');
+      const g = saveData.grades[lv.id] ? ` · ${saveData.grades[lv.id]}级` : '';
+      b.innerHTML = `${lv.short}${g}<small>${lv.chapter} · ${lv.bossRole}</small>`;
+      b.onclick = () => loadLevel(lv.id);
+      chapterGrid.appendChild(b);
+    });
+  }
+
+  function renderDesk() {
+    for (let s = 0; s < 6; s++) document.getElementById('slot-' + s).innerHTML = '';
+    const cfg = curCfg();
+
+    for (let slot = 0; slot < 6; slot++) {
+      const slotEl = document.getElementById('slot-' + slot);
+      const list = cfg.items.filter((it) => it.slot === slot);
+      let active = null;
+      for (const it of list) {
+        if (it.dynamic && !eventTriggered) continue;
+        if (!completed.has(it.id)) { active = it; break; }
+      }
+
+      if (!active) {
+        if (slot === cfg.bookSlot && completed.has(cfg.bookId)) {
+          const el = document.createElement('div');
+          el.className = 'prop done';
+          el.innerHTML = `${SVGS.bookOpen}<div class="prop-tag">✅ 点我飙演技</div>`;
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (!running || paused) return;
+            if (teacherState === 'INSPECTING' && !pretendUsed) {
+              pretendUsed = true; actingScore += 15; hudScore.textContent = actingScore;
+              stateTimer = Math.max(0.25, stateTimer - 0.9);
+              sfx(760, 0.08); showToast('🎭 演技+15！对方满意提前离开');
+              showBubble(cfg.leaveLine, true, 1600);
+            }
+          });
+          slotEl.appendChild(el);
+        } else if (curLevelId === 5 && slot === 1 && completed.has('L5_01')) {
+          const el = document.createElement('div');
+          el.className = 'prop done';
+          el.innerHTML = `${SVGS.monitorExcel}<div class="prop-tag">✅ Excel 伪装</div>`;
+          slotEl.appendChild(el);
+        } else if (curLevelId === 3 && slot === 1 && completed.has('L3_05')) {
+          const el = document.createElement('div');
+          el.className = 'prop done';
+          el.innerHTML = `${SVGS.phoneDict}<div class="prop-tag">✅ 错题本伪装</div>`;
+          slotEl.appendChild(el);
+        }
+        continue;
+      }
+
+      const unlocked = active.deps.every((d) => completed.has(d));
+      const el = document.createElement('div');
+      el.className = 'prop'; el.dataset.itemId = active.id;
+      el.style.transform = `rotate(${active.tilt || 0}deg)`;
+      if (active.exposure === 'HIGH') el.classList.add('high-risk');
+      if (!unlocked) el.classList.add('locked');
+
+      const holdPct = active.holdDur ? Math.min(1, (holdMap.get(active.id) || 0) / active.holdDur) : 0;
+      const showGuide = !started && slot === cfg.guideSlot;
+      el.innerHTML = `
+        ${showGuide ? '<div class="finger-guide">👇</div>' : ''}
+        <div class="svg-wrap" style="opacity:${active.gesture === 'HOLD' ? (1 - holdPct * 0.72) : 1}">${SVGS[active.svg]}</div>
+        <div class="prop-tag">${unlocked ? active.hint : '先收前置'}</div>
+        ${active.gesture === 'HOLD' ? `<div class="hold-bar"><div class="hold-fill" style="width:${Math.round(holdPct * 100)}%"></div></div>` : ''}
+      `;
+      bindProp(el, active, unlocked);
+      slotEl.appendChild(el);
+    }
+    hudProgress.textContent = `${completed.size}/${targetTotal()}`;
+  }
+
+  function completeItem(def, cx, cy) {
+    if (completed.has(def.id)) return;
+    completed.add(def.id);
+    activeIllegalId = null; holdingItem = null;
+    actingScore += 10; hudScore.textContent = actingScore;
+    setHand(false);
+    playRustle(); sfx(700, 0.07);
+
+    if (def.sfxWord && cx) {
+      const r = stage.getBoundingClientRect();
+      spawnComicSfx(def.sfxWord, cx - r.left, cy - r.top);
+    }
+    if (def.target) {
+      const z = document.getElementById(def.target);
+      z?.classList.remove('pop'); void z?.offsetWidth; z?.classList.add('pop');
+    }
+    if (curLevelId === 1 && !eventTriggered && completed.size >= 4 && completed.has('L1_06')) {
+      eventTriggered = true;
+      setTimeout(() => {
+        if (!running) return;
+        sfx(420, 0.12, 'square', 0.07);
+        showToast('⚡ 突发！同桌悄悄扔来一张纸条！');
+        renderDesk();
+      }, 320);
+    }
+    renderDesk();
+    if (completed.size >= targetTotal()) winGame();
+  }
+
+  function checkClutch() {
+    if (teacherState === 'RED_ALERT' && stateTimer > 0 && stateTimer <= 0.65) {
+      clutchStops += 1; actingScore += 25; hudScore.textContent = actingScore;
+      sfx(960, 0.1); showToast('⚡ 刀尖舔血！极限停手 (+25)');
+    }
+  }
+
+  function bindProp(el, def, unlocked) {
+    let startX = 0, startY = 0, dragging = false;
+    el.addEventListener('pointerdown', (e) => {
+      if (paused) return;
+      e.preventDefault();
+      if (!started) { started = true; running = true; setHand(false); }
+      if (!running) return;
+      if (!unlocked) {
+        sfx(200, 0.09, 'sawtooth', 0.05);
+        const blockerId = def.deps.find((d) => !completed.has(d));
+        const bEl = blockerId && document.querySelector(`.prop[data-item-id="${blockerId}"]`);
+        if (bEl) { bEl.classList.remove('shake'); void bEl.offsetWidth; bEl.classList.add('shake'); showToast('先把晃动的东西处理掉！'); }
+        return;
+      }
+      el.setPointerCapture(e.pointerId);
+      activeIllegalId = def.id; setHand(true, def.name);
+
+      if (def.gesture === 'TAP') { completeItem(def, e.clientX, e.clientY); return; }
+      if (def.gesture === 'HOLD') {
+        holdingItem = { def, fillEl: el.querySelector('.hold-fill'), svgWrap: el.querySelector('.svg-wrap'), x: e.clientX, y: e.clientY };
+        return;
+      }
+      startX = e.clientX; startY = e.clientY; dragging = true;
+      if (def.gesture === 'DRAG') {
+        el.classList.add('dragging');
+        el.style.left = (e.clientX - 53) + 'px'; el.style.top = (e.clientY - 53) + 'px';
+        if (def.target) document.getElementById(def.target)?.classList.add('highlight');
+      }
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      if (def.gesture === 'SWIPE') {
+        const dx = e.clientX - startX;
+        el.style.transform = `translateX(${Math.max(-14, Math.min(46, dx))}px)`;
+        if (dx > 34) { dragging = false; completeItem(def, e.clientX, e.clientY); }
+        return;
+      }
+      el.style.left = (e.clientX - 53) + 'px'; el.style.top = (e.clientY - 53) + 'px';
+    });
+    const endAction = (e) => {
+      if (holdingItem && holdingItem.def.id === def.id) {
+        holdingItem = null; activeIllegalId = null; checkClutch(); setHand(false); return;
+      }
+      if (!dragging) return;
+      dragging = false; el.classList.remove('dragging');
+      el.style.left = ''; el.style.top = ''; el.style.transform = `rotate(${def.tilt || 0}deg)`;
+      activeIllegalId = null; checkClutch(); setHand(false);
+      if (def.target) {
+        const z = document.getElementById(def.target); z?.classList.remove('highlight');
+        const zr = z.getBoundingClientRect();
+        if (e.clientX >= zr.left - 18 && e.clientX <= zr.right + 18 && e.clientY >= zr.top - 18 && e.clientY <= zr.bottom + 18) {
+          completeItem(def, e.clientX, e.clientY);
+        }
+      }
+    };
+    el.addEventListener('pointerup', endAction);
+    el.addEventListener('pointercancel', endAction);
+  }
+
+  function updateRadarUI() {
+    radar.className = 'radar ' + (
+      teacherState === 'SAFE_IDLE' ? 'safe' :
+      teacherState === 'YELLOW_WARN' ? 'warn' :
+      teacherState === 'RED_ALERT' ? 'red' : 'inspect'
+    );
+    const pathText = curPath === 'FRONT_AISLE' ? '过道脚步' : curCfg().doorLabel.slice(0, 4);
+    aisleShadow.className = curPath === 'FRONT_AISLE'
+      ? (teacherState === 'YELLOW_WARN' || teacherState === 'RED_ALERT' ? 'approaching' : teacherState === 'INSPECTING' ? 'here' : '')
+      : '';
+
+    if (teacherState === 'SAFE_IDLE') {
+      radarShape.innerHTML = '<span>●</span>'; radarLabel.textContent = '安全';
+      radarTimer.textContent = started ? '抓紧清理' : '点高危开局';
+      vignette.className = ''; doorGlint.classList.remove('active'); bossHead.className = 'boss-head';
+    } else if (teacherState === 'YELLOW_WARN') {
+      radarShape.innerHTML = '<span>▲</span>'; radarLabel.textContent = '靠近中'; radarTimer.textContent = pathText;
+      vignette.className = ''; doorGlint.classList.toggle('active', curPath === 'BACK_DOOR');
+      bossHead.className = curPath === 'BACK_DOOR' ? 'boss-head peek' : 'boss-head';
+    } else if (teacherState === 'RED_ALERT') {
+      radarShape.innerHTML = '<span>!</span>'; radarLabel.textContent = '快松手!'; radarTimer.textContent = `${stateTimer.toFixed(1)}s 停手`;
+      vignette.className = 'red'; doorGlint.classList.toggle('active', curPath === 'BACK_DOOR');
+      bossHead.className = curPath === 'BACK_DOOR' ? 'boss-head peek' : 'boss-head';
+    } else {
+      radarShape.innerHTML = '<span>👁</span>'; radarLabel.textContent = '巡视中'; radarTimer.textContent = '别动装乖';
+      vignette.className = 'inspect'; doorGlint.classList.remove('active');
+      bossHead.className = curPath === 'BACK_DOOR' ? 'boss-head inspect' : 'boss-head';
+    }
+    const amp = teacherState === 'SAFE_IDLE' ? 5 : teacherState === 'YELLOW_WARN' ? 11 : 16;
+    waveBars.forEach((b, idx) => {
+      b.style.height = `${Math.round(3 + Math.abs(Math.sin(performance.now() / (teacherState === 'SAFE_IDLE' ? 380 : 105) + idx)) * amp)}px`;
+    });
+  }
+
+  function failGame(failCode, tip) {
+    running = false; activeIllegalId = null; holdingItem = null;
+    if (failCode && !saveData.deaths.includes(failCode)) { saveData.deaths.push(failCode); writeSave(); }
+    sfx(140, 0.3, 'sawtooth', 0.14);
+    speakBoss(curCfg().stamp, curCfg().voicePitch, 1.25);
+    stage.classList.add('freeze');
+    caughtStamp.textContent = curCfg().stamp;
+    caughtCutscene.classList.add('show');
+
+    setTimeout(() => {
+      stage.classList.remove('freeze'); caughtCutscene.classList.remove('show');
+      renderChapterGrid();
+      resGrade.classList.add('hidden');
+      resTitle.textContent = `😱 社死结局：${failCode || '当场抓包'}`;
+      resDesc.textContent = tip;
+      codexLine.textContent = `📖 社死图鉴已收集：${saveData.deaths.length} 种不同死法`;
+      btnPrimary.textContent = '立刻重来（0秒冷却）';
+      btnPrimary.onclick = () => loadLevel(curLevelId);
+      btnRewind.classList.toggle('hidden', rewindUsed);
+      modalResult.classList.remove('hidden');
+    }, 700);
+  }
+
+  function winGame() {
+    running = false;
+    sfx(523, 0.1); setTimeout(() => sfx(659, 0.1), 100); setTimeout(() => sfx(784, 0.22), 200);
+    const total = actingScore + Math.round(timeLeft * 2);
+    const grade = total >= 165 ? 'S' : total >= 125 ? 'A' : 'B';
+    if (!saveData.grades[curLevelId] || grade === 'S') { saveData.grades[curLevelId] = grade; writeSave(); }
+    const titles = { S: '🏆 奥斯卡三好影帝！', A: '😎 极限伪装大师！', B: '😅 惊险糊弄过关！' };
+    renderChapterGrid();
+    resGrade.textContent = grade; resGrade.classList.remove('hidden');
+    resTitle.textContent = titles[grade];
+    resDesc.innerHTML = `【${curCfg().title}】完美过关！这波不烧心，拿到大结果！<br/>用时 <strong>${elapsed.toFixed(1)}s</strong> · 演技 <strong>${actingScore}</strong> · 极限停手 <strong>${clutchStops}次</strong>`;
+    const nextLv = LEVELS[curLevelId + 1];
+    codexLine.textContent = nextLv
+      ? `🔥 下一篇章预告：${nextLv.title}`
+      : `🎉 已制霸 4 大共鸣宇宙全部 6 关！社死图鉴 ${saveData.deaths.length} 种`;
+    if (nextLv) {
+      btnPrimary.textContent = `进入下一关 → ${nextLv.short}`;
+      btnPrimary.onclick = () => loadLevel(curLevelId + 1);
+    } else {
+      btnPrimary.textContent = '重玩本关冲 S 级';
+      btnPrimary.onclick = () => loadLevel(curLevelId);
+    }
+    btnRewind.classList.add('hidden');
+    modalResult.classList.remove('hidden');
+  }
+
+  function loadLevel(lvId) {
+    curLevelId = lvId;
+    const cfg = curCfg();
+    const isGray = stage.classList.contains('grayscale');
+    const useCampusArt = lvId === 1 || lvId === 2;
+    stage.className = [cfg.theme, useCampusArt ? 'has-campus-art' : '', isGray ? 'grayscale' : ''].filter(Boolean).join(' ');
+    const bossImg = document.getElementById('boss-art-img');
+    const bossFace = document.getElementById('boss-face-svg');
+    if (bossImg && bossFace) {
+      const showTeacherImg = lvId <= 3;
+      bossImg.style.display = showTeacherImg ? 'block' : 'none';
+      bossFace.style.display = showTeacherImg ? 'none' : 'block';
+    }
+    blackboard.innerHTML = cfg.boardText;
+    bossBadge.textContent = cfg.bossRole;
+    bossHair.style.background = cfg.bossHair;
+    doorLabel.textContent = cfg.doorLabel;
+    leftSleeve.setAttribute('fill', cfg.sleeve);
+    rightSleeve.setAttribute('fill', cfg.sleeve);
+    document.getElementById('z-bag-lbl').textContent = cfg.zones[0];
+    document.getElementById('z-drawer-lbl').textContent = cfg.zones[1];
+    document.getElementById('z-trash-lbl').textContent = cfg.zones[2];
+
+    completed.clear(); holdMap.clear();
+    started = false; running = false; paused = false;
+    rewindUsed = false; eventTriggered = false; fakeOutUsed = false;
+    activeIllegalId = null; holdingItem = null;
+    elapsed = 0; timeLeft = cfg.timeLimit; actingScore = 0; clutchStops = 0;
+    teacherState = 'SAFE_IDLE'; stateTimer = 3.5; curPath = cfg.paths[0];
+    hudTime.textContent = cfg.timeLimit; hudScore.textContent = '0';
+    modalResult.classList.add('hidden');
+    setHand(false); renderDesk(); updateRadarUI();
+  }
+
+  let lastTs = performance.now();
+  function tick(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (running && !paused) {
+      const cfg = curCfg();
+      elapsed += dt;
+      timeLeft = Math.max(0, cfg.timeLimit - elapsed);
+      hudTime.textContent = Math.ceil(timeLeft);
+
+      if (holdingItem) {
+        const { def, fillEl, svgWrap, x, y } = holdingItem;
+        const next = (holdMap.get(def.id) || 0) + dt;
+        holdMap.set(def.id, next);
+        const pct = Math.min(1, next / def.holdDur);
+        if (fillEl) fillEl.style.width = `${Math.round(pct * 100)}%`;
+        if (svgWrap) svgWrap.style.opacity = String(1 - pct * 0.72);
+        if (next >= def.holdDur) completeItem(def, x, y);
+      }
+
+      if (timeLeft <= 0) {
+        failGame('时间耗尽', '时间到了，现场还没收拾成模范状态！');
+      } else {
+        stateTimer -= dt;
+        if (teacherState === 'SAFE_IDLE' && stateTimer <= 0) {
+          curPath = cfg.paths[Math.floor(Math.random() * cfg.paths.length)];
+          teacherState = 'YELLOW_WARN'; stateTimer = cfg.yellowDur; lastStepTime = ts;
+          playFootstep(0.4);
+          showBubble(cfg.warnLine, true);
+        } else if (teacherState === 'YELLOW_WARN') {
+          if (ts - lastStepTime > 460) { lastStepTime = ts; playFootstep(0.6); }
+          if (stateTimer <= 0) {
+            teacherState = 'RED_ALERT'; stateTimer = cfg.redDur; lastStepTime = ts;
+            showToast('🚨 红警！3秒内松手装乖！');
+          }
+        } else if (teacherState === 'RED_ALERT') {
+          if (ts - lastStepTime > 300) { lastStepTime = ts; playFootstep(1.0); }
+          if (stateTimer <= 0) {
+            teacherState = 'INSPECTING'; stateTimer = cfg.inspectDur; pretendUsed = false;
+            setHand(Boolean(activeIllegalId), '');
+            showBubble(cfg.inspectLine, true, 2100);
+          }
+        } else if (teacherState === 'INSPECTING') {
+          if (activeIllegalId) {
+            const it = cfg.items.find((i) => i.id === activeIllegalId);
+            failGame('红警未停手', `红警结束手还没松开（正在碰「${it?.name}」），当场抓现行！`);
+          } else {
+            const high = cfg.items.find((i) => (!i.dynamic || eventTriggered) && !completed.has(i.id) && i.exposure === 'HIGH');
+            if (high) {
+              failGame(high.failCode, high.failTip);
+            } else if (stateTimer <= 0) {
+              if (!fakeOutUsed && cfg.fakeOut > 0 && Math.random() < cfg.fakeOut) {
+                fakeOutUsed = true;
+                teacherState = 'RED_ALERT'; stateTimer = 1.9; lastStepTime = ts;
+                showBubble('等等！我杀个回马枪！', true, 1800);
+                showToast('⚡ 回马枪！1.9秒内停手！');
+              } else {
+                fakeOutUsed = false;
+                teacherState = 'SAFE_IDLE';
+                stateTimer = cfg.safeRange[0] + Math.random() * (cfg.safeRange[1] - cfg.safeRange[0]);
+                setHand(false);
+                showBubble(cfg.leaveLine, false, 1400);
+              }
+            }
+          }
+        }
+      }
+      updateRadarUI();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  document.getElementById('btn-levels').addEventListener('click', () => {
+    paused = true; renderChapterGrid();
+    resGrade.classList.add('hidden');
+    resTitle.textContent = '🌍 4大共鸣宇宙（6关全开放）';
+    resDesc.textContent = '一套底层，四种人生窒息名场面：校园老班 / 宿管查寝 / 老板查岗 / 妈妈查房！';
+    codexLine.textContent = `📖 社死图鉴已收集：${saveData.deaths.length} 种`;
+    btnPrimary.textContent = '继续当前关卡';
+    btnPrimary.onclick = () => { modalResult.classList.add('hidden'); paused = false; };
+    btnRewind.classList.add('hidden');
+    modalResult.classList.remove('hidden');
+  });
+  btnRewind.addEventListener('click', () => {
+    rewindUsed = true; modalResult.classList.add('hidden');
+    elapsed = Math.max(0, elapsed - 5);
+    teacherState = 'SAFE_IDLE'; stateTimer = 4.6; running = true;
+    showToast('⏪ 已回溯 5 秒，暂时安全！');
+  });
+  const btnMute = document.getElementById('btn-mute');
+  function syncMute() { btnMute.textContent = muted ? '🔇 已静音' : '🔊 声音+配音'; }
+  syncMute();
+  btnMute.addEventListener('click', () => {
+    muted = !muted; saveData.muted = muted; writeSave(); syncMute();
+    if (muted && typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+  });
+  document.getElementById('btn-gray').addEventListener('click', () => stage.classList.toggle('grayscale'));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) {
+      paused = true;
+      if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+    }
+  });
+
+  loadLevel(1);
+})();
+</script>
+</body>
+</html>

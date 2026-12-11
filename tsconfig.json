@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@core/*": ["assets/scripts/core/*"],
+      "@config/*": ["assets/scripts/config/*"],
+      "@gameplay/*": ["assets/scripts/gameplay/*"],
+      "@platform/*": ["assets/scripts/platform/*"]
+    }
+  },
+  "include": ["assets/scripts/**/*.ts"]
+}

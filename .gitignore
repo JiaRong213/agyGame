@@ -1,0 +1,13 @@
+# Cocos Creator 3.x 缓存与构建产物（保留 assets/**/*.meta 与 settings/）
+library/
+temp/
+local/
+build/
+profiles/
+
+# Node / 系统临时文件
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+tests/server.pid

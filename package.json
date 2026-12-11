@@ -1,0 +1,13 @@
+{
+  "name": "teacher-is-behind-me",
+  "version": "0.1.0",
+  "description": "《老师就在我后面》Cocos Creator 3.8.x + TypeScript 双平台小游戏（抖音 + 微信）",
+  "private": true,
+  "scripts": {
+    "test": "node tests/verify_slice.mjs"
+  },
+  "creator": {
+    "version": "3.8.8"
+  },
+  "uuid": "8d71e32c-b3a7-434a-8211-c49fbcd3de88"
+}
