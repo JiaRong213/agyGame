@@ -10,7 +10,7 @@ export interface IInspectionContext {
 export interface ITeacherEvents {
     onStateChange?: (state: TeacherState, path: PatrolPath, duration: number) => void;
     onRedAlertTick?: (remaining: number, total: number) => void;
-    onSuspicious?: (itemId: string, suspicionCount: number, maxSuspicion: number) => void;
+    onSuspicious?: (itemId: string, suspicionCount: number, maxSuspicion: number, isHighExposure?: boolean) => void;
     onCaught?: (reason: FailReason, itemId: string | null) => void;
 }
 
@@ -20,7 +20,8 @@ export class TeacherFSM {
     private stateDuration = 0;
     private currentPath: PatrolPath = 'BACK_DOOR';
     private suspicionCount = 0;
-    private hasEvaluatedWeakExposure = false;
+    private hasEvaluatedInspection = false;
+    private warnedHighItemIds = new Set<string>();
     private fakeOutUsedThisCycle = false;
 
     constructor(
@@ -51,8 +52,14 @@ export class TeacherFSM {
         return this.suspicionCount;
     }
 
+    getWarnedHighItemIds(): ReadonlySet<string> {
+        return this.warnedHighItemIds;
+    }
+
     resetToSafe(): void {
         this.fakeOutUsedThisCycle = false;
+        this.suspicionCount = Math.max(0, this.suspicionCount - 1);
+        this.warnedHighItemIds.clear();
         this.enterState(TeacherState.SAFE_IDLE);
     }
 
@@ -84,27 +91,38 @@ export class TeacherFSM {
                 break;
 
             case TeacherState.INSPECTING:
-                // 1. 红警结束后仍在操作违禁动作 -> 立刻判负
+                // 1. 红警结束后仍在操作违禁动作 -> 立刻判负（核心「红灯停」铁律）
                 if (ctx.isPerformingIllegalAction()) {
                     this.triggerCaught(FailReason.CAUGHT_IN_ACTION, ctx.getActiveItemId());
                     return;
                 }
-                // 2. 存在强暴露态物件未收尾 -> 立刻判负
-                const highId = ctx.findHighExposureItemId();
-                if (highId) {
-                    this.triggerCaught(FailReason.HIGH_EXPOSURE_ITEM, highId);
-                    return;
-                }
-                // 3. 首次进入检查时，检查弱暴露物件（累计怀疑值）
-                if (!this.hasEvaluatedWeakExposure) {
-                    this.hasEvaluatedWeakExposure = true;
-                    const weakId = ctx.findWeakExposureItemId();
-                    if (weakId) {
-                        this.suspicionCount += 1;
-                        this.events.onSuspicious?.(weakId, this.suspicionCount, this.config.maxSuspicion);
-                        if (this.suspicionCount >= this.config.maxSuspicion) {
-                            this.triggerCaught(FailReason.SUSPICION_FULL, weakId);
+                // 2. 首次进入本轮巡视时，进行强/弱暴露博弈评估（避免第一波停手装乖却莫名暴毙）
+                if (!this.hasEvaluatedInspection) {
+                    this.hasEvaluatedInspection = true;
+                    const highId = ctx.findHighExposureItemId();
+                    if (highId) {
+                        // 同一高危物品连续两轮巡视仍未处理 -> 确认抓包！
+                        if (this.warnedHighItemIds.has(highId)) {
+                            this.triggerCaught(FailReason.HIGH_EXPOSURE_ITEM, highId);
                             return;
+                        }
+                        // 首次发现高危物品：标红警告 + 怀疑值激增 +2，若怀疑值爆表则直接抓包
+                        this.warnedHighItemIds.add(highId);
+                        this.suspicionCount = Math.min(this.config.maxSuspicion, this.suspicionCount + 2);
+                        this.events.onSuspicious?.(highId, this.suspicionCount, this.config.maxSuspicion, true);
+                        if (this.suspicionCount >= this.config.maxSuspicion) {
+                            this.triggerCaught(FailReason.HIGH_EXPOSURE_ITEM, highId);
+                            return;
+                        }
+                    } else {
+                        const weakId = ctx.findWeakExposureItemId();
+                        if (weakId) {
+                            this.suspicionCount = Math.min(this.config.maxSuspicion, this.suspicionCount + 1);
+                            this.events.onSuspicious?.(weakId, this.suspicionCount, this.config.maxSuspicion, false);
+                            if (this.suspicionCount >= this.config.maxSuspicion) {
+                                this.triggerCaught(FailReason.SUSPICION_FULL, weakId);
+                                return;
+                            }
                         }
                     }
                 }
@@ -112,7 +130,7 @@ export class TeacherFSM {
                 if (this.stateTimer <= 0) {
                     if (!this.fakeOutUsedThisCycle && this.config.fakeOutChance > 0 && this.rng() < this.config.fakeOutChance) {
                         this.fakeOutUsedThisCycle = true;
-                        this.enterState(TeacherState.FAKE_LEAVE, 1.2);
+                        this.enterState(TeacherState.FAKE_LEAVE, 1.35);
                     } else {
                         this.fakeOutUsedThisCycle = false;
                         this.enterState(TeacherState.SAFE_IDLE);
@@ -137,7 +155,7 @@ export class TeacherFSM {
 
     private enterState(next: TeacherState, overrideDuration?: number): void {
         this.state = next;
-        this.hasEvaluatedWeakExposure = false;
+        this.hasEvaluatedInspection = false;
         switch (next) {
             case TeacherState.SAFE_IDLE: {
                 const [min, max] = this.config.safeRange;

@@ -23,14 +23,19 @@ import {
 import { GameApp } from '../core/GameApp';
 import { AudioManager, SfxKey, VoiceKey } from '../core/AudioManager';
 import { ExposureLevel, FailReason, GestureType, IItemConfig, TeacherState } from '../config/Types';
+import { LEVEL_CONFIGS } from '../config/LevelConfigs';
 import { LevelController } from '../gameplay/LevelController';
 
 const { ccclass } = _decorator;
 const UI_LAYER = Layers.Enum.UI_2D;
 
 interface IUniverseTheme {
+    universeTag: string;
+    shortTitle: string;
+    accentColor: Color;
     bgPath: string;
     bossPath: string;
+    handsPath: string;
     bagLabel: string;
     drawerLabel: string;
     trashLabel: string;
@@ -41,108 +46,148 @@ interface IUniverseTheme {
     warnBubble: string;
     inspectBubble: string;
     safeBubble: string;
+    suspiciousHighPrefix: string;
     failTitle: string;
+    failStamp: string;
     failVoice: VoiceKey;
+    bossWindowOffsetY?: number;
     hasHotpotAmbience?: boolean;
 }
 
 const UNIVERSE_THEMES: Record<number, IUniverseTheme> = {
     1: {
+        universeTag: '🏫 校园 · 1-1',
+        shortTitle: '早自习补救战',
+        accentColor: new Color(34, 197, 94, 255),
         bgPath: 'textures/bg/bg_campus_wide',
         bossPath: 'textures/boss/boss_teacher_peek',
+        handsPath: 'textures/hands/hands_write',
         bagLabel: '🎒 书包',
         drawerLabel: '🗄️ 课桌桌洞（拖入隐藏）',
         trashLabel: '🗑️ 垃圾袋',
         bagShort: '书包',
         drawerShort: '桌洞',
         trashShort: '垃圾袋',
-        handsCalmText: '✍️ 松手装乖态：双手认真写作业',
+        handsCalmText: '✍️ 装乖态：双手认真写作业',
         warnBubble: '⚠️ 后门玻璃窗有人影靠近！',
-        inspectBubble: '👁 老师盯着看呢！双手别动！',
-        safeBubble: '✅ 安全期：把桌上实物收进左边书包 / 桌洞 / 右边垃圾袋！',
+        inspectBubble: '👁 班主任正在扫视！双手别动！',
+        safeBubble: '✅ 安全期：把桌上违禁品塞进书包 / 桌洞 / 垃圾袋！',
+        suspiciousHighPrefix: '🤨 班主任皱眉盯上了',
         failTitle: '交出来！叫家长！',
+        failStamp: '叫家长！',
         failVoice: 'vo_caught_teacher',
     },
     2: {
+        universeTag: '🏫 校园 · 1-2',
+        shortTitle: '物理课极限摸鱼',
+        accentColor: new Color(59, 130, 246, 255),
         bgPath: 'textures/bg/bg_campus_wide',
         bossPath: 'textures/boss/boss_teacher_peek',
+        handsPath: 'textures/hands/hands_write',
         bagLabel: '🎒 书包',
         drawerLabel: '🗄️ 课桌桌洞（拖入隐藏）',
         trashLabel: '🗑️ 垃圾袋',
         bagShort: '书包',
         drawerShort: '桌洞',
         trashShort: '垃圾袋',
-        handsCalmText: '✍️ 松手装乖态：双手认真记笔记',
+        handsCalmText: '✍️ 装乖态：双手认真记笔记',
         warnBubble: '⚠️ 讲台与后门脚步声逼近！',
-        inspectBubble: '👁 物理老师扫视全班！别动！',
-        safeBubble: '✅ 安全期：先收高危违禁品，小心双路线巡视！',
+        inspectBubble: '👁 物理老师巡视全班！别动！',
+        safeBubble: '✅ 安全期：优先关掉震动手机和小风扇！',
+        suspiciousHighPrefix: '🤨 老师听见动静盯上了',
         failTitle: '交出来！叫家长！',
+        failStamp: '当场没收！',
         failVoice: 'vo_caught_teacher',
     },
     3: {
+        universeTag: '🔥 晚自习 · 1-3',
+        shortTitle: '火锅终极局',
+        accentColor: new Color(239, 68, 68, 255),
         bgPath: 'textures/bg/bg_campus_night',
         bossPath: 'textures/boss/boss_teacher_peek',
+        handsPath: 'textures/hands/hands_write',
         bagLabel: '🎒 书包',
         drawerLabel: '🗄️ 课桌桌洞（藏火锅）',
         trashLabel: '🗑️ 垃圾袋',
         bagShort: '书包',
         drawerShort: '桌洞',
         trashShort: '垃圾袋',
-        handsCalmText: '✍️ 松手装乖态：双手认真刷晚自习卷',
+        handsCalmText: '✍️ 装乖态：双手狂刷晚自习卷',
         warnBubble: '⚠️ 晚自习后门窗外有反光！',
-        inspectBubble: '👁 教导主任盯住你了！千万别动！',
-        safeBubble: '✅ 安全期：先盖火锅盖、再扇散白烟！',
+        inspectBubble: '👁 教导主任盯住你了！别动！',
+        safeBubble: '✅ 安全期：先扣火锅盖，再长按扇散牛油白烟！',
+        suspiciousHighPrefix: '😤 教导主任闻到味盯上了',
         failTitle: '你在桌底下炼丹呢？！',
+        failStamp: '全校通报！',
         failVoice: 'vo_hotpot',
         hasHotpotAmbience: true,
     },
     4: {
+        universeTag: '🐱 寝室 · 2-1',
+        shortTitle: '宿管突击查违禁',
+        accentColor: new Color(245, 158, 11, 255),
         bgPath: 'textures/bg/bg_dorm',
         bossPath: 'textures/boss/boss_dorm_peek',
+        handsPath: 'textures/hands/hands_write',
         bagLabel: '🧳 书包/柜子',
-        drawerLabel: '🗄️ 书桌暗格（藏违禁）',
+        drawerLabel: '🗄️ 书桌暗格（藏电锅/猫）',
         trashLabel: '🗑️ 垃圾袋',
         bagShort: '书包',
         drawerShort: '桌底',
         trashShort: '垃圾袋',
-        handsCalmText: '📖 松手装乖态：端正背四级单词',
+        handsCalmText: '📖 装乖态：端正背四级单词',
         warnBubble: '⚠️ 走廊响起宿管阿姨的脚步声！',
         inspectBubble: '👁 宿管阿姨举手电查寝中！别动！',
-        safeBubble: '✅ 安全期：快收小电锅、吹风机和偷养橘猫！',
+        safeBubble: '✅ 安全期：快藏小电锅、吹风机和偷养橘猫！',
+        suspiciousHighPrefix: '🔦 宿管手电筒照向了',
         failTitle: '谁屋里煮螺蛳粉呢？！',
+        failStamp: '没收通报！',
         failVoice: 'vo_dorm',
+        bossWindowOffsetY: -24,
         hasHotpotAmbience: true,
     },
     5: {
+        universeTag: '💼 职场 · 3-1',
+        shortTitle: '老板就在我后面',
+        accentColor: new Color(99, 102, 241, 255),
         bgPath: 'textures/bg/bg_office',
         bossPath: 'textures/boss/boss_manager_peek',
+        handsPath: 'textures/hands/hands_type',
         bagLabel: '💼 通勤包',
         drawerLabel: '🗄️ 办公桌底（藏奶茶）',
         trashLabel: '🗑️ 碎纸机',
         bagShort: '背包',
         drawerShort: '桌底',
         trashShort: '碎纸机',
-        handsCalmText: '⌨️ 松手装乖态：双手认真敲报表',
-        warnBubble: '⚠️ 玻璃门外出现老板的皮鞋声！',
+        handsCalmText: '⌨️ 装乖态：双手疯狂敲报表',
+        warnBubble: '⚠️ 玻璃门外出现老板皮鞋声！',
         inspectBubble: '👁 老板正站在背后看你屏幕！别动！',
         safeBubble: '✅ 安全期：秒切 Excel、藏奶茶、便签进碎纸机！',
+        suspiciousHighPrefix: '🧐 老板眯眼盯上了',
         failTitle: '小王，今晚留下加班！',
+        failStamp: '绩效扣分！',
         failVoice: 'vo_boss',
     },
     6: {
+        universeTag: '🌙 居家 · 4-1',
+        shortTitle: '凌晨两点妈妈查房',
+        accentColor: new Color(168, 85, 247, 255),
         bgPath: 'textures/bg/bg_home_night',
         bossPath: 'textures/boss/boss_mom_peek',
+        handsPath: 'textures/hands/hands_sleep',
         bagLabel: '🛏️ 枕头底下',
         drawerLabel: '🗄️ 床底暗格（藏掌机）',
         trashLabel: '🗑️ 垃圾袋',
         bagShort: '枕下',
         drawerShort: '床底',
         trashShort: '垃圾袋',
-        handsCalmText: '😴 松手装乖态：紧闭双眼假装熟睡',
+        handsCalmText: '😴 装乖态：拉好被子秒睡打呼',
         warnBubble: '⚠️ 客厅门把手咔哒一声轻响！',
         inspectBubble: '👁 老妈推开门缝查房呢！装睡别动！',
         safeBubble: '✅ 安全期：息屏吹凉发烫手机、塞枕下盖好被子！',
+        suspiciousHighPrefix: '👀 老妈借着月光盯上了',
         failTitle: '手机烫不烫手，拿过来！',
+        failStamp: '没收手机！',
         failVoice: 'vo_mom',
     },
 };
@@ -151,17 +196,47 @@ interface IRuntimeProp {
     cfg: IItemConfig;
     node: Node;
     spriteNode: Node;
+    opacityComp: UIOpacity;
+    warnRingNode: Node;
     originPos: Vec3;
+    baseTiltDeg: number;
     targetZoneId?: string;
     holdFill?: Graphics;
     holdWidth: number;
+    animatingOut: boolean;
+    popInTimer: number;
+}
+
+interface IFlyOutAnim {
+    node: Node;
+    startPos: Vec3;
+    endPos: Vec3;
+    startScale: number;
+    endScale: number;
+    elapsed: number;
+    duration: number;
+}
+
+interface IFloatingText {
+    node: Node;
+    opacity: UIOpacity;
+    startY: number;
+    elapsed: number;
+    duration: number;
+}
+
+interface IClickableBtn {
+    node: Node;
+    group: 'hud' | 'result' | 'levels';
+    onClick: () => void;
 }
 
 /**
- * Cocos Creator 3.8 全桌远景实物版主控（零卡片框！）
- * - 拉远全桌视角：整张木质书桌居中，左边挂书包，右边挂垃圾袋，正下方对应真实桌洞
- * - 取消卡片制度：全部物品直接以透明底实物 PNG 摆放在课桌木面上，仅附极简操作小标签
- * - 兼容微信开发者工具鼠标左键、抖音小游戏及真机触屏
+ * Cocos Creator 3.8 全桌远景实物精装版主控
+ * - 8 槽位防重叠 + 依赖链原地变身（亮屏→息屏、火锅盖→白烟、手机→吹凉→塞枕下自然衔接）
+ * - 怀疑值可视化博弈（首轮高危飙怀疑+标红警告，二次未清才抓包，杜绝松手装乖莫名暴毙）
+ * - 轻量程序动效（吸入缩放、收纳区弹性回弹、长按抖动渐隐、老板探头滑出、镜头震动、社死/通关盖章）
+ * - 4 大宇宙 6 关直观选关墙 + 21 音效/配音/潜行 BGM 全链路接入
  */
 @ccclass('MainSceneController')
 export class MainSceneController extends Component {
@@ -176,15 +251,31 @@ export class MainSceneController extends Component {
     private clutchStops = 0;
     private animClock = 0;
 
+    // 动效与演出状态
+    private worldRoot: Node | null = null;
+    private shakeTimer = 0;
+    private shakeDuration = 0.25;
+    private shakePower = 0;
+    private bossCurrentY = 344;
+    private bossTargetY = 344;
+    private bossVisibleTarget = false;
+    private warnedItemIds = new Set<string>();
+    private flyAnims: IFlyOutAnim[] = [];
+    private floatingTexts: IFloatingText[] = [];
+    private zoneBounces = new Map<Node, number>();
+    private stampAnimTimer = -1;
+
     // UI 引用
     private bgSprite: Sprite | null = null;
     private boardTitleLbl: Label | null = null;
     private bossImgNode: Node | null = null;
     private bossSprite: Sprite | null = null;
+    private bossOpacity: UIOpacity | null = null;
     private bossBubbleLbl: Label | null = null;
     private bagZoneLbl: Label | null = null;
     private drawerZoneLbl: Label | null = null;
     private trashZoneLbl: Label | null = null;
+    private levelBtnLbl: Label | null = null;
     private muteBtnLbl: Label | null = null;
     private progressLbl: Label | null = null;
     private timerLbl: Label | null = null;
@@ -192,37 +283,53 @@ export class MainSceneController extends Component {
     private radarStatusLbl: Label | null = null;
     private radarTimerLbl: Label | null = null;
     private radarBgGfx: Graphics | null = null;
+    private suspicionGfx: Graphics | null = null;
+    private suspicionLbl: Label | null = null;
     private vignetteOp: UIOpacity | null = null;
     private toastNode: Node | null = null;
     private toastLbl: Label | null = null;
     private toastTimer = 0;
 
-    // 底部第一人称卡通双手
+    // 底部第一人称卡通双手（贴图优先 + 矢量兜底）
     private handsRoot: Node | null = null;
-    private handsRightNode: Node | null = null;
+    private handsArtNode: Node | null = null;
+    private handsArtSprite: Sprite | null = null;
+    private handsFallbackNode: Node | null = null;
+    private handsRightFallback: Node | null = null;
     private handsCaptionLbl: Label | null = null;
     private handsOp: UIOpacity | null = null;
     private isIllegalPose = false;
 
     // 课桌与实物交互层
     private deskRoot: Node | null = null;
+    private fxRoot: Node | null = null;
     private openBookNode: Node | null = null;
     private dropZones = new Map<string, Node>();
     private highlightedZone: Node | null = null;
     private runtimeProps: IRuntimeProp[] = [];
-    private clickableButtons: { node: Node; onClick: () => void }[] = [];
+    private clickableButtons: IClickableBtn[] = [];
     private activeProp: IRuntimeProp | null = null;
     private dragStartUI = new Vec2();
     private propStartPos = new Vec3();
     private isHolding = false;
 
-    // 结算弹窗
+    // 结算弹窗（含社死特写与盖章）
     private modalRoot: Node | null = null;
+    private modalBossNode: Node | null = null;
+    private modalBossSprite: Sprite | null = null;
+    private modalStampNode: Node | null = null;
+    private modalStampGfx: Graphics | null = null;
+    private modalStampLbl: Label | null = null;
     private modalGradeLbl: Label | null = null;
     private modalTitleLbl: Label | null = null;
     private modalDescLbl: Label | null = null;
     private modalNextBtn: Node | null = null;
     private modalRewindBtn: Node | null = null;
+
+    // 4 大宇宙 6 关选关面板
+    private levelSelectRoot: Node | null = null;
+    private levelCardSubLabels = new Map<number, Label>();
+    private levelCardBgGfx = new Map<number, Graphics>();
 
     protected onLoad(): void {
         this.app = new GameApp({});
@@ -256,7 +363,7 @@ export class MainSceneController extends Component {
         return new Vec3(uiLoc.x - vis.width * 0.5, uiLoc.y - vis.height * 0.5, 0);
     }
 
-    private hitTestNode(node: Node, canvasLocal: Vec3, pad = 16): boolean {
+    private hitTestNode(node: Node, canvasLocal: Vec3, pad = 14): boolean {
         if (!node.activeInHierarchy) return false;
         const ut = node.getComponent(UITransform);
         if (!ut) return false;
@@ -281,31 +388,37 @@ export class MainSceneController extends Component {
     private onGlobalTouchStart(event: EventTouch): void {
         const pt = this.touchToCanvasLocal(event);
 
-        // 1. 优先响应按钮
+        // 根据当前最顶层弹窗隔离点击，防止点穿
+        const activeGroup: 'hud' | 'result' | 'levels' =
+            this.levelSelectRoot?.active ? 'levels' :
+            this.modalRoot?.active ? 'result' : 'hud';
+
         for (let i = this.clickableButtons.length - 1; i >= 0; i--) {
             const btn = this.clickableButtons[i];
+            if (btn.group !== activeGroup) continue;
             if (btn.node.activeInHierarchy && this.hitTestNode(btn.node, pt, 8)) {
                 btn.onClick();
                 return;
             }
         }
-        if (this.modalRoot?.active) return;
+        if (activeGroup !== 'hud') return;
 
-        // 2. 检测桌面实物道具
+        // 检测桌面实物道具
         for (let i = this.runtimeProps.length - 1; i >= 0; i--) {
             const rp = this.runtimeProps[i];
-            if (!rp.node.active) continue;
-            if (!this.hitTestNode(rp.node, pt, 18)) continue;
+            if (!rp.node.active || rp.animatingOut) continue;
+            if (!this.hitTestNode(rp.node, pt, 16)) continue;
 
             if (!this.started) {
                 this.started = true;
-                this.showToast('⏱ 开局计时！红警 3 秒内必须松手装乖！');
+                this.showToast('⏱ 开演！红警 3 秒内必须松手装乖！');
+                this.audio.startLoopSfx('bgm_sneak', 0.24);
                 if (this.currentTheme.hasHotpotAmbience) {
-                    this.audio.startLoopSfx('sfx_hotpot_boil', 0.42);
+                    this.audio.startLoopSfx('sfx_hotpot_boil', 0.38);
                 }
             }
             if (!this.level.canInteractWith(rp.cfg.id)) {
-                this.showToast('请先收走前面的高危物品！');
+                this.showToast('请先收走前面的前置物品！');
                 return;
             }
 
@@ -327,7 +440,7 @@ export class MainSceneController extends Component {
             if (rp.cfg.name.includes('猫')) {
                 this.audio.playSfx('sfx_cat_meow', 0.9);
             }
-            rp.node.setScale(1.15, 1.15, 1);
+            rp.node.setScale(1.18, 1.18, 1);
             rp.node.setSiblingIndex(rp.node.parent!.children.length - 1);
             if (rp.cfg.gesture === GestureType.DRAG) {
                 this.highlightTargetZone(rp.targetZoneId);
@@ -343,9 +456,9 @@ export class MainSceneController extends Component {
         const dy = pt.y - this.dragStartUI.y;
 
         if (this.activeProp.cfg.gesture === GestureType.SWIPE) {
-            const clampedX = Math.max(-20, Math.min(80, dx));
+            const clampedX = Math.max(-20, Math.min(82, dx));
             this.activeProp.node.setPosition(this.propStartPos.x + clampedX, this.propStartPos.y, 0);
-            if (dx > 50) {
+            if (dx > 48) {
                 this.finishProp(this.activeProp);
             }
             return;
@@ -362,9 +475,10 @@ export class MainSceneController extends Component {
         this.activeProp = null;
         this.isHolding = false;
 
-        if (this.level.teacher.getState() === TeacherState.RED_ALERT && this.level.teacher.getStateTimer() <= 0.65) {
+        if (this.level.teacher.getState() === TeacherState.RED_ALERT && this.level.teacher.getStateTimer() <= 0.75) {
             this.clutchStops += 1;
             this.actingScore += 25;
+            this.spawnFloatingText('⚡ 刀尖舔血 +25!', rp.node.position.x, rp.node.position.y + 40, new Color(253, 224, 71, 255));
             this.showToast('⚡ 刀尖舔血！极限停手 +25');
         }
 
@@ -373,21 +487,24 @@ export class MainSceneController extends Component {
         this.clearTargetZoneHighlight();
         this.audio.stopLoopSfx('sfx_wipe_fan');
 
-        if (wasHolding) return;
+        if (wasHolding) {
+            rp.spriteNode.setPosition(0, 8, 0);
+            return;
+        }
 
         rp.node.setScale(1, 1, 1);
         if (rp.cfg.gesture === GestureType.DRAG) {
             const pt = this.touchToCanvasLocal(event);
             const targetKey = rp.targetZoneId ?? 'ZONE_DRAWER';
             const zone = this.dropZones.get(targetKey) ?? this.dropZones.get('ZONE_DRAWER');
-            if (zone && this.hitTestNode(zone, pt, 42)) {
-                this.finishProp(rp);
+            if (zone && this.hitTestNode(zone, pt, 48)) {
+                this.finishProp(rp, zone);
                 return;
             }
             const uniqueZones = new Set(this.dropZones.values());
             for (const z of uniqueZones) {
                 if (z !== zone && this.hitTestNode(z, pt, 24)) {
-                    this.showToast(`不对哦！请拖到【${this.getZoneDisplayName(targetKey)}】`);
+                    this.showToast(`放错啦！请拖到【${this.getZoneDisplayName(targetKey)}】`);
                     break;
                 }
             }
@@ -395,13 +512,13 @@ export class MainSceneController extends Component {
         rp.node.setPosition(rp.originPos);
     }
 
-    private finishProp(rp: IRuntimeProp): void {
+    private finishProp(rp: IRuntimeProp, droppedZone?: Node): void {
         this.activeProp = null;
         this.isHolding = false;
         this.clearTargetZoneHighlight();
         this.audio.stopLoopSfx('sfx_wipe_fan');
-        rp.node.setScale(1, 1, 1);
-        rp.node.active = false;
+        rp.animatingOut = true;
+        this.warnedItemIds.delete(rp.cfg.id);
         this.actingScore += 10;
 
         if (rp.cfg.id === 'L3_01' || rp.cfg.id === 'L4_01') {
@@ -409,14 +526,38 @@ export class MainSceneController extends Component {
         }
         this.playPropCompleteSfx(rp.cfg);
 
-        // 课本/错题本右滑摊开后，在桌面留下真实摊开的课本实物！
-        if (rp.cfg.gesture === GestureType.SWIPE && this.openBookNode) {
-            this.openBookNode.active = true;
+        // 漂浮得分气泡
+        this.spawnFloatingText(`+10 ✨`, rp.node.position.x, rp.node.position.y + 34, new Color(134, 239, 172, 255));
+
+        // 飞入收纳区 / 弹出消失动效
+        const endPos = droppedZone
+            ? new Vec3(droppedZone.position.x, droppedZone.position.y, 0)
+            : new Vec3(rp.node.position.x, rp.node.position.y + 18, 0);
+        this.flyAnims.push({
+            node: rp.node,
+            startPos: new Vec3(rp.node.position),
+            endPos,
+            startScale: droppedZone ? 1.1 : 1.22,
+            endScale: 0.12,
+            elapsed: 0,
+            duration: droppedZone ? 0.19 : 0.15,
+        });
+        if (droppedZone) {
+            this.zoneBounces.set(droppedZone, 0.24);
         }
 
+        // 课本/被子右滑摊开后，在桌面中央展示摊开实物并加弹性回弹
+        if (rp.cfg.gesture === GestureType.SWIPE && this.openBookNode) {
+            this.openBookNode.active = true;
+            this.zoneBounces.set(this.openBookNode, 0.24);
+        }
+
+        const prevVisible = new Set(
+            this.runtimeProps.filter((p) => p.node.active && !p.animatingOut).map((p) => p.cfg.id)
+        );
         this.level.completeItem(rp.cfg.id);
         this.setHandsIllegal(false);
-        this.refreshPropVisibility();
+        this.refreshPropVisibility(prevVisible);
         this.refreshHud();
     }
 
@@ -447,68 +588,88 @@ export class MainSceneController extends Component {
         const rootUt = root.getComponent(UITransform) || root.addComponent(UITransform);
         rootUt.setContentSize(750, 1334);
 
-        // 1. 拉远全桌视角主背景（完整木质书桌居中 + 左/右走廊留白 + 黑板 + 后门玻璃窗）
+        // 场景震动容器（背景 + 巡视者 + 课桌 + 双手，震屏时整体联动）
+        this.worldRoot = new Node('WorldRoot');
+        this.worldRoot.layer = UI_LAYER;
+        this.worldRoot.addComponent(UITransform).setContentSize(750, 1334);
+        root.addChild(this.worldRoot);
+
+        // 1. 拉远全桌视角主背景
         const bgFallback = this.makeRectNode('BgFallback', 750, 1660, new Color(243, 234, 214, 255), false);
-        root.addChild(bgFallback);
+        this.worldRoot.addChild(bgFallback);
 
         const bgNode = new Node('BgWideSprite');
         bgNode.layer = UI_LAYER;
         bgNode.addComponent(UITransform).setContentSize(750, 1334);
         this.bgSprite = bgNode.addComponent(Sprite);
         this.bgSprite.sizeMode = Sprite.SizeMode.CUSTOM;
-        root.addChild(bgNode);
-        this.loadSpriteFrame('textures/bg/bg_campus_wide', this.bgSprite);
+        this.worldRoot.addChild(bgNode);
 
-        // 2. 直接写在背景绿色黑板上的关卡标题（无多余遮挡方框）
+        // 2. 写在左上角黑板/看板上的关卡标题
         const boardTextHost = new Node('BoardTextHost');
         boardTextHost.layer = UI_LAYER;
         boardTextHost.addComponent(UITransform).setContentSize(310, 200);
         boardTextHost.setPosition(-205, 412, 0);
-        root.addChild(boardTextHost);
-        this.boardTitleLbl = this.addLabel(boardTextHost, 'BoardLbl', '1-1 早自习补救战\n红警3秒内松手装乖！', 22, new Color(245, 255, 245, 240), 295, 180);
+        this.worldRoot.addChild(boardTextHost);
+        this.boardTitleLbl = this.addLabel(
+            boardTextHost,
+            'BoardLbl',
+            '1-1 早自习补救战\n红警3秒内松手装乖！',
+            22,
+            new Color(245, 255, 245, 245),
+            295,
+            180
+        );
 
-        // 3. 巡视者探头透明 PNG（精准嵌在背景后门的玻璃窗内，按 4 大宇宙动态切换！）
+        // 3. 巡视者探头透明 PNG（嵌入右上方玻璃窗，支持平滑探出与回马枪闪现）
         this.bossImgNode = new Node('BossWindowSprite');
         this.bossImgNode.layer = UI_LAYER;
-        this.bossImgNode.addComponent(UITransform).setContentSize(136, 152);
-        this.bossImgNode.setPosition(218, 418, 0);
+        this.bossImgNode.addComponent(UITransform).setContentSize(142, 156);
+        this.bossImgNode.setPosition(218, 344, 0);
         this.bossImgNode.active = false;
+        this.bossOpacity = this.bossImgNode.addComponent(UIOpacity);
+        this.bossOpacity.opacity = 0;
         this.bossSprite = this.bossImgNode.addComponent(Sprite);
         this.bossSprite.sizeMode = Sprite.SizeMode.CUSTOM;
-        root.addChild(this.bossImgNode);
-        this.loadSpriteFrame('textures/boss/boss_teacher_peek', this.bossSprite);
+        this.worldRoot.addChild(this.bossImgNode);
 
-        // 老师台词气泡（位于墙与书桌之间的空旷瓷砖处，不遮挡黑板也不遮挡书桌）
-        const bubble = this.makeRectNode('BossBubble', 540, 48, new Color(255, 253, 247, 238));
+        // 巡视者台词气泡
+        const bubble = this.makeRectNode('BossBubble', 580, 48, new Color(255, 253, 247, 240));
         bubble.setPosition(0, 118, 0);
-        root.addChild(bubble);
-        this.bossBubbleLbl = this.addLabel(bubble, 'BubbleLbl', '👆 直接点桌上红标高危物品开局！', 21, new Color(43, 33, 24, 255), 510, 42);
+        this.worldRoot.addChild(bubble);
+        this.bossBubbleLbl = this.addLabel(
+            bubble,
+            'BubbleLbl',
+            '👆 点桌上红标高危物品开演，或点左上角切换4大宇宙！',
+            20,
+            new Color(43, 33, 24, 255),
+            552,
+            42
+        );
 
         // 4. 课桌与左右悬挂物交互层
         this.deskRoot = new Node('DeskRoot');
         this.deskRoot.layer = UI_LAYER;
         this.deskRoot.addComponent(UITransform).setContentSize(750, 760);
-        this.deskRoot.setPosition(0, 0, 0);
-        root.addChild(this.deskRoot);
+        this.worldRoot.addChild(this.deskRoot);
 
-        // 书桌左边紧贴挂着的实物书包（ZONE_BAG）
-        const bagRes = this.makeSpriteDropZone('ZONE_BAG', 'textures/props/zone_bag', '🎒 书包', -236, -268, 142, 162, new Color(29, 78, 216, 235));
+        const bagRes = this.makeSpriteDropZone('ZONE_BAG', 'textures/props/zone_bag', '🎒 书包', -242, -276, 138, 156, new Color(29, 78, 216, 235));
         const bagZone = bagRes.node;
         this.bagZoneLbl = bagRes.label;
-        // 书桌右边紧贴挂着的实物垃圾袋（ZONE_TRASH）
-        const trashRes = this.makeSpriteDropZone('ZONE_TRASH', 'textures/props/zone_trash', '🗑️ 垃圾袋', 236, -276, 134, 158, new Color(71, 85, 105, 235));
+
+        const trashRes = this.makeSpriteDropZone('ZONE_TRASH', 'textures/props/zone_trash', '🗑️ 垃圾袋', 242, -280, 132, 154, new Color(71, 85, 105, 235));
         const trashZone = trashRes.node;
         this.trashZoneLbl = trashRes.label;
-        // 书桌正下方真实抽屉洞（ZONE_DRAWER，精准贴合背景木桌洞！）
+
         const drawerZone = new Node('ZONE_DRAWER');
         drawerZone.layer = UI_LAYER;
-        drawerZone.addComponent(UITransform).setContentSize(366, 82);
-        drawerZone.setPosition(0, -230, 0);
+        drawerZone.addComponent(UITransform).setContentSize(354, 78);
+        drawerZone.setPosition(0, -234, 0);
         const dg = drawerZone.addComponent(Graphics);
-        dg.fillColor = new Color(35, 20, 10, 70);
-        dg.roundRect(-183, -41, 366, 82, 10);
+        dg.fillColor = new Color(35, 20, 10, 78);
+        dg.roundRect(-177, -39, 354, 78, 10);
         dg.fill();
-        this.drawerZoneLbl = this.addLabel(drawerZone, 'DrawerLbl', '🗄️ 课桌桌洞（拖入隐藏）', 19, new Color(254, 243, 199, 235), 340, 44);
+        this.drawerZoneLbl = this.addLabel(drawerZone, 'DrawerLbl', '🗄️ 课桌桌洞（拖入隐藏）', 19, new Color(254, 243, 199, 240), 332, 42);
 
         this.deskRoot.addChild(bagZone);
         this.deskRoot.addChild(drawerZone);
@@ -520,19 +681,25 @@ export class MainSceneController extends Component {
         this.dropZones.set('ZONE_CENTER', drawerZone);
         this.dropZones.set('ZONE_TRASH', trashZone);
 
-        // 摊开的课本实物占位（完成右滑摊开课本后显示在桌面中央）
+        // 摊开的课本实物占位
         this.openBookNode = new Node('OpenBookSprite');
         this.openBookNode.layer = UI_LAYER;
-        this.openBookNode.addComponent(UITransform).setContentSize(128, 128);
-        this.openBookNode.setPosition(0, -118, 0);
+        this.openBookNode.addComponent(UITransform).setContentSize(124, 124);
+        this.openBookNode.setPosition(0, -108, 0);
         this.openBookNode.active = false;
         const bookSp = this.openBookNode.addComponent(Sprite);
         bookSp.sizeMode = Sprite.SizeMode.CUSTOM;
         this.loadSpriteFrame('textures/props/prop_book_open', bookSp);
         this.deskRoot.addChild(this.openBookNode);
 
-        // 5. 底部第一人称卡通双手（位于桌腿下方地板区域，零遮挡）
-        this.buildCartoonHands(root);
+        // 漂浮得分特效层
+        this.fxRoot = new Node('FxRoot');
+        this.fxRoot.layer = UI_LAYER;
+        this.fxRoot.addComponent(UITransform).setContentSize(750, 1334);
+        this.worldRoot.addChild(this.fxRoot);
+
+        // 5. 底部第一人称卡通双手（贴图优先 + 矢量兜底）
+        this.buildCartoonHands(this.worldRoot);
 
         // 6. 红警四周空心脉冲红框
         const vig = new Node('DangerVignette');
@@ -547,56 +714,88 @@ export class MainSceneController extends Component {
         this.vignetteOp.opacity = 0;
         root.addChild(vig);
 
-        // 7. 顶部安全区 HUD（落在黑板上方纯米色墙面，清爽不压黑板）
-        const hudBg = this.makeRectNode('HudLeft', 400, 56, new Color(255, 253, 247, 242));
+        // 7. 顶部安全区 HUD
+        const hudBg = this.makeRectNode('HudLeft', 400, 56, new Color(255, 253, 247, 244));
         hudBg.setPosition(-155, 610, 0);
         root.addChild(hudBg);
         this.progressLbl = this.addLabel(hudBg, 'ProgLbl', '📚 0/8', 21, new Color(43, 33, 24, 255), 125, 42, -130, 0);
         this.timerLbl = this.addLabel(hudBg, 'TimeLbl', '⏱ 55s', 21, new Color(185, 28, 28, 255), 115, 42, -5, 0);
         this.scoreLbl = this.addLabel(hudBg, 'ScoreLbl', '🎭 0', 21, new Color(21, 128, 61, 255), 105, 42, 120, 0);
 
-        const switchBtn = this.makeButton('SwitchLvBtn', '🌍 切关(1-6)', -250, 548, 200, 44, new Color(253, 224, 71, 255), new Color(43, 33, 24, 255), () => {
-            this.audio.playSfx('sfx_tap_lock', 0.7);
-            this.loadLevel((this.currentLevelId % 6) + 1);
-        });
-        root.addChild(switchBtn);
+        const levelBtn = this.makeButton(
+            'LevelSelectBtn',
+            '🗺️ 4大宇宙(1/6)',
+            -242,
+            548,
+            222,
+            44,
+            new Color(253, 224, 71, 255),
+            new Color(43, 33, 24, 255),
+            'hud',
+            () => {
+                this.audio.playSfx('sfx_tap_lock', 0.75);
+                this.openLevelSelect();
+            }
+        );
+        this.levelBtnLbl = levelBtn.getChildByName('BtnLbl')?.getComponent(Label) ?? null;
+        root.addChild(levelBtn);
 
         const muteText = this.audio.isMuted() ? '🔇 静音' : '🔊 音效';
-        const muteBtn = this.makeButton('MuteBtn', muteText, -74, 548, 134, 44, new Color(255, 253, 247, 245), new Color(43, 33, 24, 255), () => {
-            const nextMuted = !this.audio.isMuted();
-            this.audio.setMuted(nextMuted);
-            this.app.save.setMuted(nextMuted);
-            if (this.muteBtnLbl) {
-                this.muteBtnLbl.string = nextMuted ? '🔇 静音' : '🔊 音效';
+        const muteBtn = this.makeButton(
+            'MuteBtn',
+            muteText,
+            -60,
+            548,
+            124,
+            44,
+            new Color(255, 253, 247, 245),
+            new Color(43, 33, 24, 255),
+            'hud',
+            () => {
+                const nextMuted = !this.audio.isMuted();
+                this.audio.setMuted(nextMuted);
+                this.app.save.setMuted(nextMuted);
+                if (this.muteBtnLbl) {
+                    this.muteBtnLbl.string = nextMuted ? '🔇 静音' : '🔊 音效';
+                }
+                if (!nextMuted) {
+                    this.audio.playSfx('sfx_tap_lock', 0.75);
+                }
+                this.showToast(nextMuted ? '🔇 已开启静音模式' : '🔊 音效与配音已开启');
             }
-            if (!nextMuted) {
-                this.audio.playSfx('sfx_tap_lock', 0.75);
-            }
-            this.showToast(nextMuted ? '🔇 已开启静音模式' : '🔊 音效与配音已开启');
-        });
+        );
         this.muteBtnLbl = muteBtn.getChildByName('BtnLbl')?.getComponent(Label) ?? null;
         root.addChild(muteBtn);
 
-        // 8. 右上角双模预警仪（避让微信/抖音胶囊，位于后门玻璃窗正上方）
+        // 8. 右上角双模预警仪 + 怀疑值条（整体抬高留白，完全不压后门门框顶部）
         const radar = new Node('RadarHud');
         radar.layer = UI_LAYER;
-        radar.addComponent(UITransform).setContentSize(220, 98);
-        radar.setPosition(232, 578, 0);
+        radar.addComponent(UITransform).setContentSize(220, 86);
+        radar.setPosition(232, 594, 0);
         this.radarBgGfx = radar.addComponent(Graphics);
         this.drawRadarCard(new Color(220, 252, 231, 248));
         root.addChild(radar);
-        this.radarStatusLbl = this.addLabel(radar, 'RadarSt', '● 安全', 23, new Color(21, 128, 61, 255), 204, 40, 0, 21);
-        this.radarTimerLbl = this.addLabel(radar, 'RadarTm', '点高危开局', 20, new Color(43, 33, 24, 255), 204, 36, 0, -21);
+        this.radarStatusLbl = this.addLabel(radar, 'RadarSt', '● 安全', 22, new Color(21, 128, 61, 255), 204, 36, 0, 18);
+        this.radarTimerLbl = this.addLabel(radar, 'RadarTm', '点高危开局', 19, new Color(43, 33, 24, 255), 204, 32, 0, -19);
+
+        const suspNode = new Node('SuspicionBar');
+        suspNode.layer = UI_LAYER;
+        suspNode.addComponent(UITransform).setContentSize(220, 30);
+        suspNode.setPosition(232, 530, 0);
+        this.suspicionGfx = suspNode.addComponent(Graphics);
+        this.suspicionLbl = this.addLabel(suspNode, 'SuspLbl', '👁 怀疑 0/5', 15, new Color(43, 33, 24, 255), 208, 24, 0, 0);
+        root.addChild(suspNode);
 
         // 9. 高对比度深色胶囊 Toast
-        this.toastNode = this.makeRectNode('Toast', 560, 50, new Color(43, 33, 24, 238));
-        this.toastNode.setPosition(0, 58, 0);
+        this.toastNode = this.makeRectNode('Toast', 560, 48, new Color(43, 33, 24, 238));
+        this.toastNode.setPosition(0, 62, 0);
         this.toastNode.active = false;
         root.addChild(this.toastNode);
-        this.toastLbl = this.addLabel(this.toastNode, 'ToastLbl', '', 22, new Color(254, 240, 138, 255), 530, 42);
+        this.toastLbl = this.addLabel(this.toastNode, 'ToastLbl', '', 21, new Color(254, 240, 138, 255), 530, 40);
 
-        // 10. 胜利 / 失败结算弹窗
+        // 10. 胜利 / 失败结算弹窗 + 4 大宇宙选关面板
         this.buildResultModal(root);
+        this.buildLevelSelectModal(root);
     }
 
     private makeSpriteDropZone(
@@ -622,24 +821,38 @@ export class MainSceneController extends Component {
         container.addChild(spNode);
         this.loadSpriteFrame(texPath, sp);
 
-        const badge = this.makeRectNode('ZoneBadge', 128, 32, badgeColor);
+        const badge = this.makeRectNode('ZoneBadge', 132, 30, badgeColor);
         badge.setPosition(0, -h * 0.5 - 12, 0);
-        const label = this.addLabel(badge, 'ZoneLbl', labelText, 18, Color.WHITE, 122, 28);
+        const label = this.addLabel(badge, 'ZoneLbl', labelText, 17, Color.WHITE, 126, 26);
         container.addChild(badge);
         return { node: container, label };
     }
 
-    private buildCartoonHands(root: Node): void {
+    private buildCartoonHands(parent: Node): void {
         this.handsRoot = new Node('HandsRoot');
         this.handsRoot.layer = UI_LAYER;
-        this.handsRoot.addComponent(UITransform).setContentSize(750, 130);
-        this.handsRoot.setPosition(0, -605, 0);
+        this.handsRoot.addComponent(UITransform).setContentSize(750, 180);
+        this.handsRoot.setPosition(0, -588, 0);
         this.handsOp = this.handsRoot.addComponent(UIOpacity);
-        root.addChild(this.handsRoot);
+        parent.addChild(this.handsRoot);
+
+        // 精绘第一人称双手贴图节点（加载成功后自动隐藏下方矢量兜底）
+        this.handsArtNode = new Node('HandsArtSprite');
+        this.handsArtNode.layer = UI_LAYER;
+        this.handsArtNode.addComponent(UITransform).setContentSize(420, 210);
+        this.handsArtNode.setPosition(0, 12, 0);
+        this.handsArtSprite = this.handsArtNode.addComponent(Sprite);
+        this.handsArtSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        this.handsRoot.addChild(this.handsArtNode);
+
+        // 矢量双手兜底
+        this.handsFallbackNode = new Node('HandsFallback');
+        this.handsFallbackNode.layer = UI_LAYER;
+        this.handsRoot.addChild(this.handsFallbackNode);
 
         const left = new Node('LeftHand');
         left.layer = UI_LAYER;
-        left.setPosition(-215, -12, 0);
+        left.setPosition(-215, -24, 0);
         const lg = left.addComponent(Graphics);
         lg.fillColor = new Color(251, 213, 181, 255);
         lg.strokeColor = new Color(43, 33, 24, 255);
@@ -647,37 +860,35 @@ export class MainSceneController extends Component {
         lg.roundRect(-50, -18, 100, 74, 30); lg.fill(); lg.stroke();
         lg.fillColor = new Color(29, 78, 216, 255);
         lg.roundRect(-58, -64, 116, 56, 14); lg.fill(); lg.stroke();
-        this.handsRoot.addChild(left);
+        this.handsFallbackNode.addChild(left);
 
-        this.handsRightNode = new Node('RightHand');
-        this.handsRightNode.layer = UI_LAYER;
-        this.handsRightNode.setPosition(210, -12, 0);
-        const rg = this.handsRightNode.addComponent(Graphics);
+        this.handsRightFallback = new Node('RightHand');
+        this.handsRightFallback.layer = UI_LAYER;
+        this.handsRightFallback.setPosition(210, -24, 0);
+        const rg = this.handsRightFallback.addComponent(Graphics);
         rg.strokeColor = new Color(30, 41, 59, 255);
         rg.lineWidth = 9;
         rg.moveTo(-68, 70); rg.lineTo(14, 10); rg.stroke();
-        rg.strokeColor = new Color(239, 68, 68, 255);
-        rg.moveTo(-68, 70); rg.lineTo(-54, 59); rg.stroke();
         rg.fillColor = new Color(251, 213, 181, 255);
         rg.strokeColor = new Color(43, 33, 24, 255);
         rg.lineWidth = 5;
         rg.roundRect(-50, -18, 100, 74, 30); rg.fill(); rg.stroke();
         rg.fillColor = new Color(29, 78, 216, 255);
         rg.roundRect(-58, -64, 116, 56, 14); rg.fill(); rg.stroke();
-        this.handsRoot.addChild(this.handsRightNode);
+        this.handsFallbackNode.addChild(this.handsRightFallback);
 
-        const cap = this.makeRectNode('HandsCap', 490, 44, new Color(21, 128, 61, 242));
-        cap.setPosition(0, -28, 0);
+        const cap = this.makeRectNode('HandsCap', 468, 40, new Color(21, 128, 61, 238));
+        cap.setPosition(0, -48, 0);
         this.handsRoot.addChild(cap);
-        this.handsCaptionLbl = this.addLabel(cap, 'CapLbl', '✍️ 松手装乖态：双手认真写作业', 21, Color.WHITE, 465, 38);
+        this.handsCaptionLbl = this.addLabel(cap, 'CapLbl', '✍️ 装乖态：双手认真写作业', 20, Color.WHITE, 448, 34);
     }
 
     private setHandsIllegal(illegal: boolean, itemName = ''): void {
         this.isIllegalPose = illegal;
-        if (this.handsOp) this.handsOp.opacity = illegal ? 110 : 255;
+        if (this.handsOp) this.handsOp.opacity = illegal ? 96 : 255;
         if (this.handsCaptionLbl) {
             this.handsCaptionLbl.string = illegal
-                ? `🖐️ 违禁操作中：${itemName}（红警快松手！）`
+                ? `🖐️ 违禁动作中：${itemName}（红警快松手！）`
                 : this.currentTheme.handsCalmText;
         }
     }
@@ -686,51 +897,199 @@ export class MainSceneController extends Component {
         if (!this.radarBgGfx) return;
         this.radarBgGfx.clear();
         this.radarBgGfx.fillColor = bg;
-        this.radarBgGfx.roundRect(-110, -49, 220, 98, 16);
+        this.radarBgGfx.roundRect(-110, -43, 220, 86, 15);
         this.radarBgGfx.fill();
         this.radarBgGfx.strokeColor = new Color(43, 33, 24, 255);
         this.radarBgGfx.lineWidth = 4;
         this.radarBgGfx.stroke();
     }
 
+    private drawSuspicionBar(count: number, max: number): void {
+        if (!this.suspicionGfx || !this.suspicionLbl) return;
+        const safeMax = Math.max(1, max);
+        const ratio = Math.min(1, count / safeMax);
+        const g = this.suspicionGfx;
+        g.clear();
+        g.fillColor = new Color(255, 253, 247, 236);
+        g.roundRect(-110, -15, 220, 30, 9);
+        g.fill();
+        if (ratio > 0) {
+            g.fillColor = ratio >= 0.75 ? new Color(239, 68, 68, 225) : new Color(251, 191, 36, 225);
+            g.roundRect(-106, -11, Math.max(12, 212 * ratio), 22, 7);
+            g.fill();
+        }
+        g.strokeColor = new Color(43, 33, 24, 255);
+        g.lineWidth = 3;
+        g.roundRect(-110, -15, 220, 30, 9);
+        g.stroke();
+
+        this.suspicionLbl.string = count === 0 ? `👁 怀疑 0/${safeMax}` : `⚠️ 怀疑 ${count}/${safeMax}`;
+        this.suspicionLbl.color = ratio >= 0.75 ? Color.WHITE : new Color(43, 33, 24, 255);
+    }
+
     private buildResultModal(root: Node): void {
-        this.modalRoot = this.makeRectNode('ResultModal', 750, 1334, new Color(18, 14, 10, 205), false);
+        this.modalRoot = this.makeRectNode('ResultModal', 750, 1334, new Color(18, 14, 10, 212), false);
         this.modalRoot.active = false;
         root.addChild(this.modalRoot);
 
-        const card = this.makeRectNode('ModalCard', 630, 610, new Color(255, 253, 247, 255));
+        const card = this.makeRectNode('ModalCard', 640, 740, new Color(255, 253, 247, 255));
         this.modalRoot.addChild(card);
 
-        this.modalGradeLbl = this.addLabel(card, 'GradeLbl', '🏆 S 级', 44, new Color(180, 83, 9, 255), 500, 66, 0, 230);
-        this.modalTitleLbl = this.addLabel(card, 'TitleLbl', '🎉 通关！', 34, new Color(43, 33, 24, 255), 560, 56, 0, 165);
-        this.modalDescLbl = this.addLabel(card, 'DescLbl', '', 24, new Color(75, 61, 48, 255), 540, 130, 0, 65);
+        // 社死定格巡视者大头像（抓包时居中放大特写）
+        this.modalBossNode = new Node('ModalBossPortrait');
+        this.modalBossNode.layer = UI_LAYER;
+        this.modalBossNode.addComponent(UITransform).setContentSize(156, 156);
+        this.modalBossNode.setPosition(0, 260, 0);
+        this.modalBossSprite = this.modalBossNode.addComponent(Sprite);
+        this.modalBossSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        card.addChild(this.modalBossNode);
 
-        const retryBtn = this.makeButton('RetryBtn', '立刻重来（0秒冷却）', 0, -60, 480, 74, new Color(34, 197, 94, 255), Color.WHITE, () => {
+        // 喜剧倾斜盖章（红章：社死/叫家长；金章：S级影帝）
+        this.modalStampNode = new Node('ComicStamp');
+        this.modalStampNode.layer = UI_LAYER;
+        this.modalStampNode.addComponent(UITransform).setContentSize(220, 76);
+        this.modalStampNode.setPosition(168, 274, 0);
+        this.modalStampNode.setRotationFromEuler(0, 0, -14);
+        this.modalStampGfx = this.modalStampNode.addComponent(Graphics);
+        this.modalStampLbl = this.addLabel(this.modalStampNode, 'StampLbl', '叫家长！', 30, new Color(220, 38, 38, 255), 206, 60);
+        card.addChild(this.modalStampNode);
+
+        this.modalGradeLbl = this.addLabel(card, 'GradeLbl', '🏆 S 级', 42, new Color(180, 83, 9, 255), 520, 62, 0, 198);
+        this.modalTitleLbl = this.addLabel(card, 'TitleLbl', '🎉 通关！', 32, new Color(43, 33, 24, 255), 580, 52, 0, 142);
+        this.modalDescLbl = this.addLabel(card, 'DescLbl', '', 23, new Color(75, 61, 48, 255), 550, 118, 0, 54);
+
+        const retryBtn = this.makeButton('RetryBtn', '立刻重来（0秒冷却）', 0, -56, 496, 68, new Color(34, 197, 94, 255), Color.WHITE, 'result', () => {
+            this.audio.playSfx('sfx_tap_lock', 0.75);
             this.loadLevel(this.currentLevelId);
         });
         card.addChild(retryBtn);
 
-        this.modalNextBtn = this.makeButton('NextBtn', '挑战下一关 →', 0, -150, 480, 70, new Color(59, 130, 246, 255), Color.WHITE, () => {
+        this.modalNextBtn = this.makeButton('NextBtn', '挑战下一关 →', 0, -138, 496, 66, new Color(59, 130, 246, 255), Color.WHITE, 'result', () => {
+            this.audio.playSfx('sfx_tap_lock', 0.75);
             this.loadLevel(Math.min(6, this.currentLevelId + 1));
         });
         card.addChild(this.modalNextBtn);
 
-        this.modalRewindBtn = this.makeButton('RewindBtn', '📺 看视频回到5秒前（可选）', 0, -150, 480, 70, new Color(253, 224, 71, 255), new Color(43, 33, 24, 255), () => {
+        this.modalRewindBtn = this.makeButton('RewindBtn', '📺 看视频回到5秒前（可选）', 0, -138, 496, 66, new Color(253, 224, 71, 255), new Color(43, 33, 24, 255), 'result', () => {
             this.onClickOptionalRewind();
         });
         card.addChild(this.modalRewindBtn);
 
-        const shareBtn = this.makeButton('ShareBtn', '📤 晒战绩 / 录屏分享', 0, -235, 480, 60, new Color(249, 115, 22, 255), Color.WHITE, () => {
+        const universeBtn = this.makeButton('ResultUniverseBtn', '🗺️ 切换4大宇宙选关', 0, -218, 496, 60, new Color(241, 245, 249, 255), new Color(43, 33, 24, 255), 'result', () => {
+            this.audio.playSfx('sfx_tap_lock', 0.75);
+            if (this.modalRoot) this.modalRoot.active = false;
+            this.openLevelSelect();
+        });
+        card.addChild(universeBtn);
+
+        const shareBtn = this.makeButton('ShareBtn', '📤 晒战绩 / 录屏分享', 0, -294, 496, 58, new Color(249, 115, 22, 255), Color.WHITE, 'result', () => {
             this.onClickShare();
         });
         card.addChild(shareBtn);
     }
 
+    private buildLevelSelectModal(root: Node): void {
+        this.levelSelectRoot = this.makeRectNode('LevelSelectModal', 750, 1334, new Color(15, 23, 42, 220), false);
+        this.levelSelectRoot.active = false;
+        root.addChild(this.levelSelectRoot);
+
+        const panel = this.makeRectNode('LevelPanel', 666, 980, new Color(255, 253, 247, 255));
+        this.levelSelectRoot.addChild(panel);
+
+        this.addLabel(panel, 'PanelTitle', '🗺️ 四大社死宇宙 · 选择现场', 31, new Color(43, 33, 24, 255), 590, 52, 0, 426);
+        this.addLabel(panel, 'PanelSub', '全部 6 关已开放试玩，点任意现场立刻开演！', 19, new Color(100, 116, 139, 255), 590, 34, 0, 380);
+
+        LEVEL_CONFIGS.forEach((cfg, idx) => {
+            const theme = UNIVERSE_THEMES[cfg.levelId] ?? UNIVERSE_THEMES[1];
+            const y = 294 - idx * 124;
+
+            const card = new Node(`LvCard_${cfg.levelId}`);
+            card.layer = UI_LAYER;
+            card.addComponent(UITransform).setContentSize(596, 108);
+            card.setPosition(0, y, 0);
+            const gfx = card.addComponent(Graphics);
+            this.levelCardBgGfx.set(cfg.levelId, gfx);
+            panel.addChild(card);
+
+            // 左侧宇宙色块徽章
+            const badge = this.makeRectNode(`LvBadge_${cfg.levelId}`, 152, 42, theme.accentColor, false);
+            badge.setPosition(-208, 16, 0);
+            this.addLabel(badge, 'BadgeLbl', theme.universeTag, 18, Color.WHITE, 146, 36);
+            card.addChild(badge);
+
+            this.addLabel(card, 'LvTitle', theme.shortTitle, 24, new Color(30, 41, 59, 255), 340, 36, 48, 22);
+            const subLbl = this.addLabel(
+                card,
+                'LvSub',
+                `${cfg.items.length} 个违禁物品 · 限时 ${cfg.timeLimit}s`,
+                18,
+                new Color(100, 116, 139, 255),
+                440,
+                32,
+                34,
+                -22
+            );
+            this.levelCardSubLabels.set(cfg.levelId, subLbl);
+
+            this.clickableButtons.push({
+                node: card,
+                group: 'levels',
+                onClick: () => {
+                    this.audio.playSfx('sfx_tap_lock', 0.8);
+                    if (this.levelSelectRoot) this.levelSelectRoot.active = false;
+                    this.loadLevel(cfg.levelId);
+                },
+            });
+        });
+
+        const closeBtn = this.makeButton('CloseLvBtn', '继续当前关卡', 0, -424, 420, 62, new Color(43, 33, 24, 255), Color.WHITE, 'levels', () => {
+            this.audio.playSfx('sfx_tap_lock', 0.7);
+            if (this.levelSelectRoot) this.levelSelectRoot.active = false;
+            this.level?.setPaused(false);
+        });
+        panel.addChild(closeBtn);
+    }
+
+    private openLevelSelect(): void {
+        if (!this.levelSelectRoot) return;
+        this.level?.setPaused(true);
+        this.audio.stopLoopSfx('sfx_wipe_fan');
+        const save = this.app.save.getData();
+
+        LEVEL_CONFIGS.forEach((cfg) => {
+            const theme = UNIVERSE_THEMES[cfg.levelId] ?? UNIVERSE_THEMES[1];
+            const isCurrent = cfg.levelId === this.currentLevelId;
+            const best = save.bestTimeByLevel[cfg.levelId];
+            const gfx = this.levelCardBgGfx.get(cfg.levelId);
+            if (gfx) {
+                gfx.clear();
+                gfx.fillColor = isCurrent ? new Color(254, 249, 195, 255) : new Color(248, 250, 252, 255);
+                gfx.roundRect(-298, -54, 596, 108, 16);
+                gfx.fill();
+                gfx.strokeColor = isCurrent ? theme.accentColor : new Color(203, 213, 225, 255);
+                gfx.lineWidth = isCurrent ? 5 : 3;
+                gfx.stroke();
+            }
+            const sub = this.levelCardSubLabels.get(cfg.levelId);
+            if (sub) {
+                const status = best !== undefined ? `🏆 最快 ${best.toFixed(1)}s` : isCurrent ? '▶ 当前进行中' : '✨ 点击开演';
+                sub.string = `${cfg.items.length} 件物品 · ${cfg.timeLimit}s · ${status}`;
+            }
+        });
+
+        this.levelSelectRoot.active = true;
+    }
+
     private applySafeArea(): void {
         const insets = this.app.platform.getSafeAreaInsets();
+        const extraDown = Math.max(0, insets.capsuleBottom - 88);
         if (this.radarBgGfx?.node) {
             const p = this.radarBgGfx.node.position;
-            this.radarBgGfx.node.setPosition(p.x, p.y - Math.max(0, insets.capsuleBottom - 88), p.z);
+            this.radarBgGfx.node.setPosition(p.x, p.y - extraDown, p.z);
+        }
+        if (this.suspicionGfx?.node) {
+            const p = this.suspicionGfx.node.position;
+            this.suspicionGfx.node.setPosition(p.x, p.y - extraDown, p.z);
         }
     }
 
@@ -743,23 +1102,42 @@ export class MainSceneController extends Component {
         this.clutchStops = 0;
         this.activeProp = null;
         this.isHolding = false;
+        this.warnedItemIds.clear();
+        this.flyAnims = [];
+        this.zoneBounces.clear();
+        this.bossCurrentY = 344;
+        this.bossTargetY = 344;
+        this.bossVisibleTarget = false;
         this.audio.stopAllLoops();
         this.audio.stopVoice();
         this.clearTargetZoneHighlight();
         if (this.modalRoot) this.modalRoot.active = false;
-        if (this.bossImgNode) this.bossImgNode.active = false;
+        if (this.levelSelectRoot) this.levelSelectRoot.active = false;
+        if (this.bossImgNode) {
+            this.bossImgNode.active = false;
+            this.bossImgNode.setPosition(218, 344, 0);
+        }
         if (this.openBookNode) this.openBookNode.active = false;
 
-        // 按 4 大宇宙动态换装背景图、巡视者探头立绘与收纳区文案
+        // 动态换装：背景、巡视者、底部第一人称双手与收纳区文案
         if (this.bgSprite) this.loadSpriteFrame(this.currentTheme.bgPath, this.bgSprite);
         if (this.bossSprite) this.loadSpriteFrame(this.currentTheme.bossPath, this.bossSprite);
+        if (this.modalBossSprite) this.loadSpriteFrame(this.currentTheme.bossPath, this.modalBossSprite);
+        if (this.handsArtSprite) {
+            if (this.handsFallbackNode) this.handsFallbackNode.active = true;
+            this.loadSpriteFrame(this.currentTheme.handsPath, this.handsArtSprite, () => {
+                if (this.handsFallbackNode?.isValid) this.handsFallbackNode.active = false;
+            });
+        }
         if (this.bagZoneLbl) this.bagZoneLbl.string = this.currentTheme.bagLabel;
         if (this.drawerZoneLbl) this.drawerZoneLbl.string = this.currentTheme.drawerLabel;
         if (this.trashZoneLbl) this.trashZoneLbl.string = this.currentTheme.trashLabel;
+        if (this.levelBtnLbl) this.levelBtnLbl.string = `🗺️ 4大宇宙(${levelId}/6)`;
 
         const base = this.app.startLevel(levelId);
         this.level = new LevelController(base.config, {
             onStateChange: (st) => this.onTeacherStateChanged(st),
+            onSuspicious: (itemId, count, max, isHigh) => this.onSuspiciousSpotted(itemId, count, max, Boolean(isHigh)),
             onItemCompleted: (item) => {
                 this.showToast(`✅ 已处理：${item.name} (+10)`);
             },
@@ -769,21 +1147,27 @@ export class MainSceneController extends Component {
                 this.audio.playVoice('vo_pass', 0.95);
                 this.app.save.recordLevelWin(levelId, elapsed);
                 const total = this.actingScore + Math.round(this.level.getRemainingTime() * 2);
-                const grade = total >= 160 ? 'S' : total >= 120 ? 'A' : 'B';
-                const titles: Record<string, string> = { S: '🏆 奥斯卡三好影帝！', A: '😎 极限伪装大师！', B: '😅 惊险糊弄过关！' };
+                const grade = total >= 155 ? 'S' : total >= 115 ? 'A' : 'B';
+                const titles: Record<string, string> = {
+                    S: '🏆 奥斯卡三好影帝！',
+                    A: '😎 极限伪装大师！',
+                    B: '😅 惊险糊弄过关！',
+                };
                 this.showResultModal(
                     true,
                     `${grade} 级`,
                     titles[grade],
-                    `【${this.level.config.title}】过关！\n用时 ${elapsed.toFixed(1)}s · 演技 ${this.actingScore} · 极限停手 ${this.clutchStops}次`
+                    `【${this.level.config.title}】过关！\n用时 ${elapsed.toFixed(1)}s · 演技 ${this.actingScore} · 极限停手 ${this.clutchStops}次`,
+                    `${grade} 级影帝!`
                 );
             },
             onFail: (_reason: FailReason, _itemId, tip) => {
                 this.audio.stopAllLoops();
                 this.audio.playSfx('sfx_caught_boom', 0.95);
                 this.audio.playVoice(this.currentTheme.failVoice, 0.98);
+                this.triggerShake(0.36, 16);
                 this.app.platform.vibrateShort();
-                this.showResultModal(false, '😱 社死', this.currentTheme.failTitle, tip);
+                this.showResultModal(false, '😱 当场社死', this.currentTheme.failTitle, tip, this.currentTheme.failStamp);
             },
         });
 
@@ -791,17 +1175,45 @@ export class MainSceneController extends Component {
             this.boardTitleLbl.string = `${this.level.config.title}\n${this.level.config.subtitle}`;
         }
         if (this.bossBubbleLbl) {
-            this.bossBubbleLbl.string = '👆 直接点桌上红标高危物品开局！';
+            this.bossBubbleLbl.string = '👆 点桌上红标高危物品开演，或点左上角切换4大宇宙！';
         }
 
         this.app.platform.startScreenRecord?.(30);
         this.app.platform.trackEvent?.('level_start', { levelId });
         this.spawnDeskProps();
         this.setHandsIllegal(false);
+        this.drawSuspicionBar(0, this.level.config.maxSuspicion);
         this.refreshHud();
     }
 
-    /** 根据道具名称自动匹配对应的真实透明底实物 PNG 路径 */
+    private onSuspiciousSpotted(itemId: string, count: number, max: number, isHigh: boolean): void {
+        const item = this.level.config.items.find((i) => i.id === itemId);
+        const itemName = item?.name ?? '违禁品';
+        if (isHigh) {
+            this.warnedItemIds.add(itemId);
+        }
+        this.triggerShake(0.28, isHigh ? 12 : 6);
+        this.audio.playSfx('sfx_footstep', 0.85);
+        this.app.platform.vibrateShort();
+        this.drawSuspicionBar(count, max);
+
+        const rp = this.runtimeProps.find((p) => p.cfg.id === itemId);
+        if (rp) {
+            this.spawnFloatingText(
+                isHigh ? '⚠️ 被盯上了！' : '👁 怀疑 +1',
+                rp.node.position.x,
+                rp.node.position.y + 42,
+                new Color(248, 113, 113, 255)
+            );
+        }
+        if (this.bossBubbleLbl) {
+            this.bossBubbleLbl.string = isHigh
+                ? `${this.currentTheme.suspiciousHighPrefix}【${itemName}】！下轮必抓！`
+                : `🧐 桌面有破绽【${itemName}】（怀疑 ${count}/${max}）`;
+        }
+        this.showToast(isHigh ? `⚠️ 【${itemName}】已被盯上！下轮巡视前务必收掉！` : `👁 怀疑度上升至 ${count}/${max}`);
+    }
+
     private getPropTexturePath(item: IItemConfig): string {
         const n = item.name;
         if (n.includes('火锅') || n.includes('电锅')) return 'textures/props/prop_hotpot_open';
@@ -827,62 +1239,115 @@ export class MainSceneController extends Component {
         return 'textures/props/prop_note';
     }
 
+    /** 8 槽位防重叠分配 + 依赖链原地变身映射（全部精准落在木桌台面内部，绝不压后缘与桌洞） */
+    private computePropSlots(items: IItemConfig[]): Map<string, [number, number]> {
+        const slots: [number, number][] = [
+            [-124, -46], [0, -46], [124, -46],
+            [-148, -100], [0, -100], [148, -100],
+            [-82, -142], [82, -142],
+        ];
+        const assignedIdx = new Map<string, number>();
+        const inheritedParents = new Set<string>();
+        let nextFree = 0;
+
+        // 第一轮：所有无前置依赖的初始可见物品独占互不重叠的槽位
+        for (const item of items) {
+            if (item.dependencies.length === 0) {
+                assignedIdx.set(item.id, nextFree % slots.length);
+                nextFree += 1;
+            }
+        }
+        // 第二轮：有前置依赖的物品优先原地继承前置物品槽位（实现亮屏→息屏、火锅盖→白烟原地变身），
+        // 若同一前置同时解锁多个后续物品，则第 2 个自动分配到新的空槽位，确保永不重叠
+        for (const item of items) {
+            if (item.dependencies.length === 0) continue;
+            const parentId = item.dependencies[0];
+            const parentSlot = assignedIdx.get(parentId);
+            if (parentSlot !== undefined && !inheritedParents.has(parentId)) {
+                inheritedParents.add(parentId);
+                assignedIdx.set(item.id, parentSlot);
+            } else {
+                assignedIdx.set(item.id, nextFree % slots.length);
+                nextFree += 1;
+            }
+        }
+
+        const out = new Map<string, [number, number]>();
+        for (const item of items) {
+            const idx = assignedIdx.get(item.id) ?? 0;
+            out.set(item.id, slots[idx]);
+        }
+        return out;
+    }
+
     private spawnDeskProps(): void {
         if (!this.deskRoot) return;
-        this.runtimeProps.forEach((rp) => rp.node.destroy());
+        this.runtimeProps.forEach((rp) => {
+            if (rp.node?.isValid) rp.node.destroy();
+        });
         this.runtimeProps = [];
 
-        // 精准贴合 bg_campus_wide.jpg 梯形木桌面的 6 个自然摆放位置（完全取消卡片框，前后排 Δy=112px 零遮挡！）
-        const slots: [number, number][] = [
-            [-138, -36], [0, -34], [138, -36],
-            [-162, -148], [0, -150], [162, -148],
-        ];
+        const slotMap = this.computePropSlots(this.level.config.items);
+        const tilts = [-4, 3, -3, 4, -2, 3, -4, 2];
 
         this.level.config.items.forEach((item, idx) => {
-            const [sx, sy] = slots[idx % slots.length];
+            const [sx, sy] = slotMap.get(item.id) ?? [0, -90];
             const isHigh = item.exposureWhenIncomplete === ExposureLevel.HIGH;
+            const baseTiltDeg = tilts[idx % tilts.length];
 
-            // 透明容器节点（无卡片底色、无外框！）
             const node = new Node(`Prop_${item.id}`);
             node.layer = UI_LAYER;
-            node.addComponent(UITransform).setContentSize(102, 102);
+            node.addComponent(UITransform).setContentSize(98, 98);
             node.setPosition(sx, sy, 0);
+            const opacityComp = node.addComponent(UIOpacity);
 
-            // 独立实物 Sprite 子节点（直接摆在木桌面上）
+            // 被巡视者盯上时的脉冲警示红圈
+            const warnRingNode = new Node('WarnRing');
+            warnRingNode.layer = UI_LAYER;
+            const wg = warnRingNode.addComponent(Graphics);
+            wg.strokeColor = new Color(239, 68, 68, 245);
+            wg.lineWidth = 6;
+            wg.circle(0, 6, 48);
+            wg.stroke();
+            warnRingNode.active = false;
+            node.addChild(warnRingNode);
+
+            // 独立透明底实物 Sprite
             const spNode = new Node('PropSprite');
             spNode.layer = UI_LAYER;
-            spNode.addComponent(UITransform).setContentSize(88, 88);
-            spNode.setPosition(0, 8, 0);
+            spNode.addComponent(UITransform).setContentSize(76, 76);
+            spNode.setPosition(0, 6, 0);
+            spNode.setRotationFromEuler(0, 0, baseTiltDeg);
             const sp = spNode.addComponent(Sprite);
             sp.sizeMode = Sprite.SizeMode.CUSTOM;
             node.addChild(spNode);
             this.loadSpriteFrame(this.getPropTexturePath(item), sp);
 
-            // 极简悬浮提示小胶囊（清晰写明点/长按/右滑/具体拖到哪）
+            // 轻量化操作微标（减少卡片感，保留高可读性）
             const shortHint =
                 item.gesture === GestureType.TAP ? `${isHigh ? '🔥' : ''}点${item.name.slice(0, 3)}` :
-                item.gesture === GestureType.DRAG ? `${isHigh ? '🔥' : ''}拖→${this.getZoneShortName(item.targetZoneId)}` :
-                item.gesture === GestureType.HOLD ? `长按${item.holdDuration ?? 1.8}s` : '右滑摊开';
+                item.gesture === GestureType.DRAG ? `${isHigh ? '🔥' : ''}→${this.getZoneShortName(item.targetZoneId)}` :
+                item.gesture === GestureType.HOLD ? `按${item.holdDuration ?? 1.8}s` : '右滑→';
 
             const pillBg = isHigh
-                ? new Color(220, 38, 38, 235)
+                ? new Color(220, 38, 38, 224)
                 : item.gesture === GestureType.DRAG
                     ? this.getZonePillBg(item.targetZoneId)
-                    : new Color(43, 33, 24, 220);
+                    : new Color(30, 41, 59, 198);
 
-            const pill = this.makeRectNode('MicroTag', 102, 24, pillBg, false);
-            pill.setPosition(0, -42, 0);
-            this.addLabel(pill, 'TagLbl', shortHint, 15, Color.WHITE, 98, 22);
+            const pill = this.makeRectNode('MicroTag', 86, 20, pillBg, false);
+            pill.setPosition(0, -32, 0);
+            this.addLabel(pill, 'TagLbl', shortHint, 13, Color.WHITE, 82, 18);
             node.addChild(pill);
 
             let holdFill: Graphics | undefined;
             if (item.gesture === GestureType.HOLD) {
-                const bar = this.makeRectNode('HoldBg', 100, 10, new Color(255, 255, 255, 230), false);
-                bar.setPosition(0, -68, 0);
+                const bar = this.makeRectNode('HoldBg', 86, 8, new Color(255, 255, 255, 232), false);
+                bar.setPosition(0, -47, 0);
                 node.addChild(bar);
                 const fillNode = new Node('HoldFill');
                 fillNode.layer = UI_LAYER;
-                fillNode.setPosition(-50, 0, 0);
+                fillNode.setPosition(-43, 0, 0);
                 bar.addChild(fillNode);
                 holdFill = fillNode.addComponent(Graphics);
             }
@@ -892,67 +1357,144 @@ export class MainSceneController extends Component {
                 cfg: item,
                 node,
                 spriteNode: spNode,
+                opacityComp,
+                warnRingNode,
                 originPos: new Vec3(sx, sy, 0),
+                baseTiltDeg,
                 targetZoneId: item.targetZoneId,
                 holdFill,
-                holdWidth: 100,
+                holdWidth: 86,
+                animatingOut: false,
+                popInTimer: 0,
             });
         });
 
         this.refreshPropVisibility();
     }
 
-    private refreshPropVisibility(): void {
+    private refreshPropVisibility(prevVisible?: Set<string>): void {
         this.runtimeProps.forEach((rp) => {
+            if (rp.animatingOut) return;
             const done = this.level.isItemCompleted(rp.cfg.id);
             const can = this.level.canInteractWith(rp.cfg.id);
-            rp.node.active = !done && can;
+            const shouldShow = !done && can;
+            const newlyUnlocked = Boolean(prevVisible && shouldShow && !prevVisible.has(rp.cfg.id));
+            rp.node.active = shouldShow;
+            if (newlyUnlocked) {
+                rp.popInTimer = 0.24;
+                rp.node.setScale(0.42, 0.42, 1);
+            }
         });
     }
 
     private onTeacherStateChanged(st: TeacherState): void {
-        if (this.bossImgNode) {
-            this.bossImgNode.active =
-                st === TeacherState.YELLOW_WARN ||
-                st === TeacherState.RED_ALERT ||
-                st === TeacherState.INSPECTING;
-            this.bossImgNode.setPosition(218, st === TeacherState.INSPECTING ? 422 : 400, 0);
-        }
-        if (this.bossBubbleLbl) {
-            if (st === TeacherState.YELLOW_WARN) this.bossBubbleLbl.string = this.currentTheme.warnBubble;
-            else if (st === TeacherState.RED_ALERT) this.bossBubbleLbl.string = '🚨 红警！3 秒内立刻松手装乖！';
-            else if (st === TeacherState.INSPECTING) this.bossBubbleLbl.string = this.currentTheme.inspectBubble;
-            else if (st === TeacherState.FAKE_LEAVE) this.bossBubbleLbl.string = '⚡ 小心杀个回马枪！';
-            else this.bossBubbleLbl.string = this.currentTheme.safeBubble;
-        }
+        const yOff = this.currentTheme.bossWindowOffsetY ?? 0;
         if (st === TeacherState.YELLOW_WARN) {
+            this.bossVisibleTarget = true;
+            this.bossTargetY = 392 + yOff;
             this.audio.stopLoopSfx('sfx_heartbeat');
             this.audio.playSfx('sfx_door_creak', 0.72);
             this.audio.playSfx('sfx_footstep', 0.75);
         } else if (st === TeacherState.RED_ALERT) {
+            this.bossVisibleTarget = true;
+            this.bossTargetY = 414 + yOff;
+            this.triggerShake(0.2, 7);
+            this.audio.stopLoopSfx('bgm_sneak');
             this.audio.playSfx('sfx_footstep', 0.88);
             this.audio.startLoopSfx('sfx_heartbeat', 0.78);
             this.app.platform.vibrateShort();
         } else if (st === TeacherState.INSPECTING) {
+            this.bossVisibleTarget = true;
+            this.bossTargetY = 426 + yOff;
+            this.audio.stopLoopSfx('bgm_sneak');
             this.audio.stopLoopSfx('sfx_heartbeat');
             this.audio.playSfx('sfx_door_creak', 0.52);
         } else if (st === TeacherState.FAKE_LEAVE) {
+            this.bossVisibleTarget = true;
+            this.bossTargetY = 358 + yOff;
             this.audio.stopLoopSfx('sfx_heartbeat');
             this.audio.playSfx('sfx_footstep', 0.75);
         } else {
+            this.bossVisibleTarget = false;
+            this.bossTargetY = 344 + yOff;
             this.audio.stopLoopSfx('sfx_heartbeat');
+            if (this.started && !this.level.isFinished()) {
+                this.audio.startLoopSfx('bgm_sneak', 0.24);
+            }
+        }
+
+        if (this.bossImgNode && this.bossVisibleTarget) {
+            this.bossImgNode.active = true;
+        }
+
+        if (this.bossBubbleLbl) {
+            if (st === TeacherState.YELLOW_WARN) this.bossBubbleLbl.string = this.currentTheme.warnBubble;
+            else if (st === TeacherState.RED_ALERT) this.bossBubbleLbl.string = '🚨 红警！3 秒内立刻松手装乖！';
+            else if (st === TeacherState.INSPECTING) this.bossBubbleLbl.string = this.currentTheme.inspectBubble;
+            else if (st === TeacherState.FAKE_LEAVE) this.bossBubbleLbl.string = '⚡ 呼…刚转身？小心杀个回马枪！';
+            else this.bossBubbleLbl.string = this.currentTheme.safeBubble;
         }
     }
 
-    private showResultModal(win: boolean, grade: string, title: string, desc: string): void {
+    private triggerShake(duration: number, power: number): void {
+        this.shakeDuration = Math.max(0.05, duration);
+        this.shakeTimer = Math.max(this.shakeTimer, duration);
+        this.shakePower = Math.max(this.shakePower, power);
+    }
+
+    private spawnFloatingText(text: string, x: number, y: number, color: Color): void {
+        if (!this.fxRoot) return;
+        const n = new Node('FloatTxt');
+        n.layer = UI_LAYER;
+        n.addComponent(UITransform).setContentSize(280, 42);
+        n.setPosition(x, y, 0);
+        const op = n.addComponent(UIOpacity);
+        op.opacity = 255;
+        this.addLabel(n, 'Lbl', text, 24, color, 270, 38);
+        this.fxRoot.addChild(n);
+        this.floatingTexts.push({ node: n, opacity: op, startY: y, elapsed: 0, duration: 0.85 });
+    }
+
+    private drawComicStamp(win: boolean, labelText: string): void {
+        if (!this.modalStampGfx || !this.modalStampLbl) return;
+        const color = win ? new Color(217, 119, 6, 255) : new Color(220, 38, 38, 255);
+        const g = this.modalStampGfx;
+        g.clear();
+        g.fillColor = win ? new Color(254, 243, 199, 235) : new Color(254, 226, 226, 235);
+        g.roundRect(-110, -38, 220, 76, 14);
+        g.fill();
+        g.strokeColor = color;
+        g.lineWidth = 6;
+        g.roundRect(-110, -38, 220, 76, 14);
+        g.stroke();
+        g.lineWidth = 2;
+        g.roundRect(-102, -30, 204, 60, 10);
+        g.stroke();
+        this.modalStampLbl.string = labelText;
+        this.modalStampLbl.color = color;
+    }
+
+    private showResultModal(win: boolean, grade: string, title: string, desc: string, stampText: string): void {
         if (!this.modalRoot) return;
         this.modalRoot.active = true;
-        if (this.modalGradeLbl) this.modalGradeLbl.string = grade;
-        if (this.modalTitleLbl) this.modalTitleLbl.string = title;
+        if (this.modalBossNode) this.modalBossNode.active = !win;
+        if (this.modalGradeLbl) {
+            this.modalGradeLbl.string = grade;
+            this.modalGradeLbl.node.setPosition(0, win ? 245 : 176, 0);
+        }
+        if (this.modalTitleLbl) {
+            this.modalTitleLbl.string = title;
+            this.modalTitleLbl.node.setPosition(0, win ? 182 : 132, 0);
+        }
         if (this.modalDescLbl) this.modalDescLbl.string = desc;
         if (this.modalNextBtn) this.modalNextBtn.active = win && this.currentLevelId < 6;
         if (this.modalRewindBtn) {
             this.modalRewindBtn.active = !win && !this.rewindUsed && this.app.platform.isRewardedAdAvailable();
+        }
+        this.drawComicStamp(win, stampText);
+        if (this.modalStampNode) {
+            this.modalStampNode.setScale(2.5, 2.5, 1);
+            this.stampAnimTimer = 0.26;
         }
     }
 
@@ -960,17 +1502,62 @@ export class MainSceneController extends Component {
         if (!this.toastLbl || !this.toastNode) return;
         this.toastNode.active = true;
         this.toastLbl.string = msg;
-        this.toastTimer = 1.6;
+        this.toastTimer = 1.65;
     }
 
     protected update(dt: number): void {
         this.animClock += dt;
 
-        if (this.handsRightNode && !this.isIllegalPose) {
-            const dx = Math.sin(this.animClock * 24) * 7;
-            const dy = Math.cos(this.animClock * 24) * 3;
-            this.handsRightNode.setPosition(210 + dx, -12 + dy, 0);
+        // 1. 底部双手轻微写字/打字/呼吸动效
+        if (!this.isIllegalPose) {
+            if (this.handsArtNode) {
+                const bobY = Math.sin(this.animClock * 10) * 3.5;
+                const swayX = Math.cos(this.animClock * 10) * 4;
+                this.handsArtNode.setPosition(swayX, 12 + bobY, 0);
+            }
+            if (this.handsRightFallback && this.handsFallbackNode?.active) {
+                const dx = Math.sin(this.animClock * 24) * 7;
+                const dy = Math.cos(this.animClock * 24) * 3;
+                this.handsRightFallback.setPosition(210 + dx, -24 + dy, 0);
+            }
         }
+
+        // 2. 镜头震动
+        if (this.worldRoot) {
+            if (this.shakeTimer > 0) {
+                this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+                const decay = this.shakeTimer / this.shakeDuration;
+                const mag = this.shakePower * decay;
+                this.worldRoot.setPosition((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag, 0);
+                if (this.shakeTimer <= 0) {
+                    this.shakePower = 0;
+                    this.worldRoot.setPosition(0, 0, 0);
+                }
+            }
+        }
+
+        // 3. 巡视者窗口平滑探出/缩回
+        if (this.bossImgNode && this.bossOpacity) {
+            const lerpK = Math.min(1, dt * 11);
+            this.bossCurrentY += (this.bossTargetY - this.bossCurrentY) * lerpK;
+            this.bossImgNode.setPosition(218, this.bossCurrentY, 0);
+            const targetOp = this.bossVisibleTarget ? 255 : 0;
+            this.bossOpacity.opacity = Math.round(this.bossOpacity.opacity + (targetOp - this.bossOpacity.opacity) * lerpK);
+            if (!this.bossVisibleTarget && this.bossOpacity.opacity < 8) {
+                this.bossImgNode.active = false;
+            }
+        }
+
+        // 4. 盖章砸落动效
+        if (this.stampAnimTimer > 0 && this.modalStampNode) {
+            this.stampAnimTimer = Math.max(0, this.stampAnimTimer - dt);
+            const t = 1 - this.stampAnimTimer / 0.26;
+            const s = 2.5 - 1.5 * Math.min(1, t * t * (3 - 2 * t));
+            this.modalStampNode.setScale(s, s, 1);
+        }
+
+        // 5. 道具飞入收纳区 & 收纳区弹性回弹 & 漂浮得分
+        this.updateJuiceAnimations(dt);
 
         if (this.toastTimer > 0) {
             this.toastTimer -= dt;
@@ -980,14 +1567,47 @@ export class MainSceneController extends Component {
             }
         }
 
+        // 6. 桌面高危物品微动 + 盯上脉冲红圈 + 弹出入场
+        for (const rp of this.runtimeProps) {
+            if (!rp.node.active || rp.animatingOut) continue;
+            if (rp.popInTimer > 0) {
+                rp.popInTimer = Math.max(0, rp.popInTimer - dt);
+                const p = 1 - rp.popInTimer / 0.24;
+                const sc = p < 0.7 ? 0.42 + (p / 0.7) * 0.72 : 1.14 - ((p - 0.7) / 0.3) * 0.14;
+                rp.node.setScale(sc, sc, 1);
+            }
+            const isWarned = this.warnedItemIds.has(rp.cfg.id);
+            rp.warnRingNode.active = isWarned;
+            if (isWarned) {
+                const pulse = 1 + Math.sin(this.animClock * 14) * 0.12;
+                rp.warnRingNode.setScale(pulse, pulse, 1);
+            }
+            if (rp !== this.activeProp && rp.cfg.exposureWhenIncomplete === ExposureLevel.HIGH) {
+                const phase = this.animClock * 8 + rp.originPos.x * 0.02;
+                if (rp.cfg.name.includes('手机') || rp.cfg.name.includes('风扇')) {
+                    // 手机/风扇间歇震动感
+                    const buzz = Math.sin(this.animClock * 4) > 0.45 ? Math.sin(this.animClock * 55) * 3.5 : 0;
+                    rp.spriteNode.setPosition(buzz, 8, 0);
+                } else {
+                    // 火锅/白烟/橘猫轻微呼吸浮沉
+                    rp.spriteNode.setPosition(0, 8 + Math.sin(phase) * 3, 0);
+                }
+            }
+        }
+
         if (!this.started || !this.level || this.level.isFinished() || this.level.isPaused()) return;
 
+        // 7. 长按清理/吹凉进度 + 抖动渐隐反馈
         if (this.isHolding && this.activeProp) {
             const pct = this.level.addHoldProgress(this.activeProp.cfg.id, dt);
+            this.activeProp.spriteNode.setPosition(Math.sin(this.animClock * 55) * 4.5, 8 + Math.cos(this.animClock * 42) * 2, 0);
+            this.activeProp.opacityComp.opacity = Math.round(255 - pct * 145);
+            const shrink = 1 - pct * 0.22;
+            this.activeProp.spriteNode.setScale(shrink, shrink, 1);
             if (this.activeProp.holdFill) {
                 this.activeProp.holdFill.clear();
                 this.activeProp.holdFill.fillColor = new Color(245, 158, 11, 255);
-                this.activeProp.holdFill.roundRect(0, -5, this.activeProp.holdWidth * pct, 10, 4);
+                this.activeProp.holdFill.roundRect(0, -4.5, this.activeProp.holdWidth * pct, 9, 4);
                 this.activeProp.holdFill.fill();
             }
             if (pct >= 1) {
@@ -999,10 +1619,62 @@ export class MainSceneController extends Component {
         this.refreshHud();
     }
 
+    private updateJuiceAnimations(dt: number): void {
+        for (let i = this.flyAnims.length - 1; i >= 0; i--) {
+            const a = this.flyAnims[i];
+            a.elapsed += dt;
+            const t = Math.min(1, a.elapsed / a.duration);
+            const ease = t * t;
+            if (a.node?.isValid) {
+                a.node.setPosition(
+                    a.startPos.x + (a.endPos.x - a.startPos.x) * ease,
+                    a.startPos.y + (a.endPos.y - a.startPos.y) * ease,
+                    0
+                );
+                const s = a.startScale + (a.endScale - a.startScale) * ease;
+                a.node.setScale(s, s, 1);
+                if (t >= 1) {
+                    a.node.active = false;
+                }
+            }
+            if (t >= 1) {
+                this.flyAnims.splice(i, 1);
+            }
+        }
+
+        this.zoneBounces.forEach((rem, node) => {
+            const next = rem - dt;
+            if (!node?.isValid || next <= 0) {
+                if (node?.isValid) node.setScale(1, 1, 1);
+                this.zoneBounces.delete(node);
+            } else {
+                const p = 1 - next / 0.24;
+                const s = 1 + Math.sin(p * Math.PI * 1.5) * 0.16 * (1 - p);
+                node.setScale(s, s, 1);
+                this.zoneBounces.set(node, next);
+            }
+        });
+
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatingTexts[i];
+            ft.elapsed += dt;
+            const t = Math.min(1, ft.elapsed / ft.duration);
+            if (ft.node?.isValid) {
+                ft.node.setPosition(ft.node.position.x, ft.startY + t * 58, 0);
+                ft.opacity.opacity = Math.round(255 * (1 - t));
+            }
+            if (t >= 1) {
+                if (ft.node?.isValid) ft.node.destroy();
+                this.floatingTexts.splice(i, 1);
+            }
+        }
+    }
+
     private refreshHud(): void {
         if (this.progressLbl) this.progressLbl.string = `📚 ${this.level.getCompletedCount()}/${this.level.getTotalCount()}`;
         if (this.timerLbl) this.timerLbl.string = `⏱ ${Math.ceil(this.level.getRemainingTime())}s`;
         if (this.scoreLbl) this.scoreLbl.string = `🎭 ${this.actingScore}`;
+        this.drawSuspicionBar(this.level.teacher.getSuspicionCount(), this.level.config.maxSuspicion);
 
         const st = this.level.teacher.getState();
         const rem = this.level.teacher.getStateTimer();
@@ -1016,12 +1688,17 @@ export class MainSceneController extends Component {
                 this.drawRadarCard(new Color(254, 243, 199, 248));
                 this.radarStatusLbl.string = '▲ 靠近中';
                 this.radarStatusLbl.color = new Color(180, 83, 9, 255);
-                this.radarTimerLbl.string = '后门反光!';
+                this.radarTimerLbl.string = '窗外有人影!';
             } else if (st === TeacherState.RED_ALERT) {
                 this.drawRadarCard(new Color(254, 226, 226, 255));
-                this.radarStatusLbl.string = '! 快松手!';
+                this.radarStatusLbl.string = '! 快松手 !';
                 this.radarStatusLbl.color = new Color(185, 28, 28, 255);
                 this.radarTimerLbl.string = `${rem.toFixed(1)}s 停手`;
+            } else if (st === TeacherState.FAKE_LEAVE) {
+                this.drawRadarCard(new Color(254, 240, 138, 255));
+                this.radarStatusLbl.string = '⚡ 回马枪?';
+                this.radarStatusLbl.color = new Color(180, 83, 9, 255);
+                this.radarTimerLbl.string = '别急着动手';
             } else {
                 this.drawRadarCard(new Color(254, 202, 202, 255));
                 this.radarStatusLbl.string = '👁 巡视中';
@@ -1046,13 +1723,15 @@ export class MainSceneController extends Component {
         if (res.completed) {
             this.rewindUsed = true;
             if (this.modalRoot) this.modalRoot.active = false;
+            this.warnedItemIds.clear();
             this.level.rewindFiveSeconds();
-            this.showToast('⏪ 已回溯 5 秒，暂时安全！');
+            this.audio.startLoopSfx('bgm_sneak', 0.24);
+            this.showToast('⏪ 已回溯 5 秒，怀疑度下降且暂时安全！');
         }
     }
 
     public async onClickShare(): Promise<void> {
-        const title = `我在《老师就在我后面》拿了高分，你能撑几秒？`;
+        const title = `我在《老师就在我后面》${this.currentTheme.shortTitle}拿了高分，你能撑几秒？`;
         if (this.app.platform.platformName === 'douyin') {
             await this.app.platform.stopAndShareRecord?.(title);
         } else {
@@ -1073,9 +1752,9 @@ export class MainSceneController extends Component {
     }
 
     private getZonePillBg(zoneId?: string): Color {
-        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return new Color(29, 78, 216, 232);
-        if (zoneId === 'ZONE_TRASH') return new Color(71, 85, 105, 232);
-        return new Color(120, 53, 15, 232);
+        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return new Color(29, 78, 216, 224);
+        if (zoneId === 'ZONE_TRASH') return new Color(71, 85, 105, 224);
+        return new Color(120, 53, 15, 224);
     }
 
     private highlightTargetZone(zoneId?: string): void {
@@ -1105,10 +1784,11 @@ export class MainSceneController extends Component {
         this.highlightedZone = null;
     }
 
-    private loadSpriteFrame(path: string, target: Sprite): void {
+    private loadSpriteFrame(path: string, target: Sprite, onLoaded?: () => void): void {
         resources.load(`${path}/spriteFrame`, SpriteFrame, (err, sf) => {
             if (!err && sf && target.isValid) {
                 target.spriteFrame = sf;
+                onLoaded?.();
                 return;
             }
             resources.load(path, ImageAsset, (err2, img) => {
@@ -1118,6 +1798,7 @@ export class MainSceneController extends Component {
                     const frame = new SpriteFrame();
                     frame.texture = tex;
                     target.spriteFrame = frame;
+                    onLoaded?.();
                 }
             });
         });
@@ -1148,12 +1829,13 @@ export class MainSceneController extends Component {
         h: number,
         bg: Color,
         fg: Color,
+        group: 'hud' | 'result' | 'levels',
         onClick: () => void
     ): Node {
         const n = this.makeRectNode(name, w, h, bg);
         n.setPosition(x, y, 0);
-        this.addLabel(n, 'BtnLbl', text, 22, fg, w - 16, h - 8);
-        this.clickableButtons.push({ node: n, onClick });
+        this.addLabel(n, 'BtnLbl', text, 21, fg, w - 16, h - 8);
+        this.clickableButtons.push({ node: n, group, onClick });
         return n;
     }
 

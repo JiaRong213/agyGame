@@ -115,6 +115,28 @@ export class LevelController {
         this.teacher.resetToSafe();
     }
 
+    private findExposedItemByLevel(level: ExposureLevel): string | null {
+        const warned = this.teacher.getWarnedHighItemIds();
+        // 优先检查已被盯上过的高危物品，且仅检查当前已在桌面上显露（依赖已满足）的物品
+        if (level === ExposureLevel.HIGH) {
+            const repeat = this.config.items.find(
+                (i) =>
+                    !this.completedIds.has(i.id) &&
+                    i.exposureWhenIncomplete === ExposureLevel.HIGH &&
+                    this.canInteractWith(i.id) &&
+                    warned.has(i.id)
+            );
+            if (repeat) return repeat.id;
+        }
+        const found = this.config.items.find(
+            (i) =>
+                !this.completedIds.has(i.id) &&
+                i.exposureWhenIncomplete === level &&
+                this.canInteractWith(i.id)
+        );
+        return found ? found.id : null;
+    }
+
     update(dt: number): void {
         if (this.finished || this.paused) return;
         this.elapsed += dt;
@@ -126,18 +148,8 @@ export class LevelController {
         const ctx: IInspectionContext = {
             isPerformingIllegalAction: () => this.activeIllegalItemId !== null,
             getActiveItemId: () => this.activeIllegalItemId,
-            findHighExposureItemId: () => {
-                const found = this.config.items.find(
-                    (i) => !this.completedIds.has(i.id) && i.exposureWhenIncomplete === ExposureLevel.HIGH
-                );
-                return found ? found.id : null;
-            },
-            findWeakExposureItemId: () => {
-                const found = this.config.items.find(
-                    (i) => !this.completedIds.has(i.id) && i.exposureWhenIncomplete === ExposureLevel.WEAK
-                );
-                return found ? found.id : null;
-            },
+            findHighExposureItemId: () => this.findExposedItemByLevel(ExposureLevel.HIGH),
+            findWeakExposureItemId: () => this.findExposedItemByLevel(ExposureLevel.WEAK),
         };
 
         this.teacher.update(dt, ctx);

@@ -211,6 +211,41 @@ def gen_sfx() -> None:
         y += bell * 0.42
     write_wav(os.path.join(OUT_DIR, "sfx_win_bell.wav"), y, SR_SFX)
 
+    # 15. bgm_sneak (3.20s seamless loop at 11025 Hz, ~68 KB -> compact 8000 Hz ~50 KB)
+    # Playful tiptoe stealth pizzicato bass + subtle woodblock ticks (120 BPM = 0.5s/beat, 8 half-beats = 2.0s or 12 = 3.0s)
+    sr_bgm = 8000
+    dur = 3.20
+    nb = int(dur * sr_bgm)
+    tb = np.arange(nb) / sr_bgm
+    bgm = np.zeros(nb)
+    # Sneaky chromatic tiptoe pizzicato bassline (A2 -> C3 -> D3 -> D#3 -> E3 -> C3 -> B2 -> G#2)
+    notes = [
+        (0.00, 110.0), (0.40, 130.8), (0.80, 146.8), (1.00, 155.6),
+        (1.20, 164.8), (1.60, 130.8), (2.00, 123.5), (2.40, 103.8),
+        (2.80, 110.0), (3.00, 146.8),
+    ]
+    for st, freq in notes:
+        dt = np.maximum(0.0, tb - st)
+        m = ((tb >= st) & (tb < st + 0.28)).astype(float)
+        pluck = (
+            0.75 * np.sin(2 * np.pi * freq * dt)
+            + 0.35 * np.sin(2 * np.pi * freq * 2.0 * dt) * np.exp(-dt * 14)
+            + 0.15 * np.sin(2 * np.pi * freq * 3.0 * dt) * np.exp(-dt * 24)
+        ) * np.exp(-dt * 11.5) * m
+        bgm += pluck * 0.52
+    # Crisp light woodblock / clock tiptoe tick on off-beats
+    for i in range(8):
+        st = 0.20 + i * 0.40
+        dt = np.maximum(0.0, tb - st)
+        m = ((tb >= st) & (tb < st + 0.06)).astype(float)
+        wf = 980.0 if i % 2 == 0 else 1240.0
+        bgm += np.sin(2 * np.pi * wf * dt) * np.exp(-dt * 85) * m * 0.22
+    # Tiny crossfade at loop boundary so looping is click-free
+    fade = int(0.015 * sr_bgm)
+    bgm[:fade] *= np.linspace(0.0, 1.0, fade)
+    bgm[-fade:] *= np.linspace(1.0, 0.0, fade)
+    write_wav(os.path.join(OUT_DIR, "bgm_sneak.wav"), bgm * 0.72, sr_bgm)
+
 
 def resample_linear(samples: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
     if orig_sr == target_sr or len(samples) == 0:
@@ -224,12 +259,12 @@ def resample_linear(samples: np.ndarray, orig_sr: int, target_sr: int) -> np.nda
 def gen_chinese_voices() -> None:
     lines = [
         # (filename, text, rate, pitch_factor)
-        ("vo_caught_teacher", "交出来！叫家长！", 3, 0.88),
-        ("vo_hotpot", "你在桌底下炼丹呢？！", 3, 0.90),
-        ("vo_dorm", "谁屋里煮螺蛳粉呢？！", 3, 1.06),
-        ("vo_boss", "小王，今晚留下加班！", 2, 0.84),
-        ("vo_mom", "手机烫不烫手，拿过来！", 3, 1.04),
-        ("vo_pass", "不错，这波稳了！", 3, 1.12),
+        ("vo_caught_teacher", "交出来！叫家长！", 4, 0.85),
+        ("vo_hotpot", "你在桌底下炼丹呢？！", 4, 0.88),
+        ("vo_dorm", "谁屋里煮螺蛳粉呢？！", 4, 1.12),
+        ("vo_boss", "小王，今晚留下加班！", 3, 0.80),
+        ("vo_mom", "手机烫不烫手，拿过来！", 4, 1.08),
+        ("vo_pass", "不错，这波奥斯卡影帝！", 4, 1.15),
     ]
     with tempfile.TemporaryDirectory() as tmpdir:
         ps_lines = [
