@@ -21,11 +21,131 @@ import {
     view,
 } from 'cc';
 import { GameApp } from '../core/GameApp';
+import { AudioManager, SfxKey, VoiceKey } from '../core/AudioManager';
 import { ExposureLevel, FailReason, GestureType, IItemConfig, TeacherState } from '../config/Types';
 import { LevelController } from '../gameplay/LevelController';
 
 const { ccclass } = _decorator;
 const UI_LAYER = Layers.Enum.UI_2D;
+
+interface IUniverseTheme {
+    bgPath: string;
+    bossPath: string;
+    bagLabel: string;
+    drawerLabel: string;
+    trashLabel: string;
+    bagShort: string;
+    drawerShort: string;
+    trashShort: string;
+    handsCalmText: string;
+    warnBubble: string;
+    inspectBubble: string;
+    safeBubble: string;
+    failTitle: string;
+    failVoice: VoiceKey;
+    hasHotpotAmbience?: boolean;
+}
+
+const UNIVERSE_THEMES: Record<number, IUniverseTheme> = {
+    1: {
+        bgPath: 'textures/bg/bg_campus_wide',
+        bossPath: 'textures/boss/boss_teacher_peek',
+        bagLabel: '🎒 书包',
+        drawerLabel: '🗄️ 课桌桌洞（拖入隐藏）',
+        trashLabel: '🗑️ 垃圾袋',
+        bagShort: '书包',
+        drawerShort: '桌洞',
+        trashShort: '垃圾袋',
+        handsCalmText: '✍️ 松手装乖态：双手认真写作业',
+        warnBubble: '⚠️ 后门玻璃窗有人影靠近！',
+        inspectBubble: '👁 老师盯着看呢！双手别动！',
+        safeBubble: '✅ 安全期：把桌上实物收进左边书包 / 桌洞 / 右边垃圾袋！',
+        failTitle: '交出来！叫家长！',
+        failVoice: 'vo_caught_teacher',
+    },
+    2: {
+        bgPath: 'textures/bg/bg_campus_wide',
+        bossPath: 'textures/boss/boss_teacher_peek',
+        bagLabel: '🎒 书包',
+        drawerLabel: '🗄️ 课桌桌洞（拖入隐藏）',
+        trashLabel: '🗑️ 垃圾袋',
+        bagShort: '书包',
+        drawerShort: '桌洞',
+        trashShort: '垃圾袋',
+        handsCalmText: '✍️ 松手装乖态：双手认真记笔记',
+        warnBubble: '⚠️ 讲台与后门脚步声逼近！',
+        inspectBubble: '👁 物理老师扫视全班！别动！',
+        safeBubble: '✅ 安全期：先收高危违禁品，小心双路线巡视！',
+        failTitle: '交出来！叫家长！',
+        failVoice: 'vo_caught_teacher',
+    },
+    3: {
+        bgPath: 'textures/bg/bg_campus_night',
+        bossPath: 'textures/boss/boss_teacher_peek',
+        bagLabel: '🎒 书包',
+        drawerLabel: '🗄️ 课桌桌洞（藏火锅）',
+        trashLabel: '🗑️ 垃圾袋',
+        bagShort: '书包',
+        drawerShort: '桌洞',
+        trashShort: '垃圾袋',
+        handsCalmText: '✍️ 松手装乖态：双手认真刷晚自习卷',
+        warnBubble: '⚠️ 晚自习后门窗外有反光！',
+        inspectBubble: '👁 教导主任盯住你了！千万别动！',
+        safeBubble: '✅ 安全期：先盖火锅盖、再扇散白烟！',
+        failTitle: '你在桌底下炼丹呢？！',
+        failVoice: 'vo_hotpot',
+        hasHotpotAmbience: true,
+    },
+    4: {
+        bgPath: 'textures/bg/bg_dorm',
+        bossPath: 'textures/boss/boss_dorm_peek',
+        bagLabel: '🧳 书包/柜子',
+        drawerLabel: '🗄️ 书桌暗格（藏违禁）',
+        trashLabel: '🗑️ 垃圾袋',
+        bagShort: '书包',
+        drawerShort: '桌底',
+        trashShort: '垃圾袋',
+        handsCalmText: '📖 松手装乖态：端正背四级单词',
+        warnBubble: '⚠️ 走廊响起宿管阿姨的脚步声！',
+        inspectBubble: '👁 宿管阿姨举手电查寝中！别动！',
+        safeBubble: '✅ 安全期：快收小电锅、吹风机和偷养橘猫！',
+        failTitle: '谁屋里煮螺蛳粉呢？！',
+        failVoice: 'vo_dorm',
+        hasHotpotAmbience: true,
+    },
+    5: {
+        bgPath: 'textures/bg/bg_office',
+        bossPath: 'textures/boss/boss_manager_peek',
+        bagLabel: '💼 通勤包',
+        drawerLabel: '🗄️ 办公桌底（藏奶茶）',
+        trashLabel: '🗑️ 碎纸机',
+        bagShort: '背包',
+        drawerShort: '桌底',
+        trashShort: '碎纸机',
+        handsCalmText: '⌨️ 松手装乖态：双手认真敲报表',
+        warnBubble: '⚠️ 玻璃门外出现老板的皮鞋声！',
+        inspectBubble: '👁 老板正站在背后看你屏幕！别动！',
+        safeBubble: '✅ 安全期：秒切 Excel、藏奶茶、便签进碎纸机！',
+        failTitle: '小王，今晚留下加班！',
+        failVoice: 'vo_boss',
+    },
+    6: {
+        bgPath: 'textures/bg/bg_home_night',
+        bossPath: 'textures/boss/boss_mom_peek',
+        bagLabel: '🛏️ 枕头底下',
+        drawerLabel: '🗄️ 床底暗格（藏掌机）',
+        trashLabel: '🗑️ 垃圾袋',
+        bagShort: '枕下',
+        drawerShort: '床底',
+        trashShort: '垃圾袋',
+        handsCalmText: '😴 松手装乖态：紧闭双眼假装熟睡',
+        warnBubble: '⚠️ 客厅门把手咔哒一声轻响！',
+        inspectBubble: '👁 老妈推开门缝查房呢！装睡别动！',
+        safeBubble: '✅ 安全期：息屏吹凉发烫手机、塞枕下盖好被子！',
+        failTitle: '手机烫不烫手，拿过来！',
+        failVoice: 'vo_mom',
+    },
+};
 
 interface IRuntimeProp {
     cfg: IItemConfig;
@@ -46,8 +166,10 @@ interface IRuntimeProp {
 @ccclass('MainSceneController')
 export class MainSceneController extends Component {
     private app!: GameApp;
+    private audio!: AudioManager;
     private level!: LevelController;
     private currentLevelId = 1;
+    private currentTheme: IUniverseTheme = UNIVERSE_THEMES[1];
     private started = false;
     private rewindUsed = false;
     private actingScore = 0;
@@ -58,7 +180,12 @@ export class MainSceneController extends Component {
     private bgSprite: Sprite | null = null;
     private boardTitleLbl: Label | null = null;
     private bossImgNode: Node | null = null;
+    private bossSprite: Sprite | null = null;
     private bossBubbleLbl: Label | null = null;
+    private bagZoneLbl: Label | null = null;
+    private drawerZoneLbl: Label | null = null;
+    private trashZoneLbl: Label | null = null;
+    private muteBtnLbl: Label | null = null;
     private progressLbl: Label | null = null;
     private timerLbl: Label | null = null;
     private scoreLbl: Label | null = null;
@@ -99,6 +226,9 @@ export class MainSceneController extends Component {
 
     protected onLoad(): void {
         this.app = new GameApp({});
+        this.audio = new AudioManager(this.node, this.app.save.getData().muted);
+        this.audio.preloadCoreAudio();
+        this.app.setLifecyclePauseListener((paused) => this.audio.setAppPaused(paused));
         this.buildSceneUI();
         this.applySafeArea();
         this.bindGlobalInput();
@@ -106,6 +236,7 @@ export class MainSceneController extends Component {
     }
 
     protected onDestroy(): void {
+        this.audio?.destroy();
         input.off(Input.EventType.TOUCH_START, this.onGlobalTouchStart, this);
         input.off(Input.EventType.TOUCH_MOVE, this.onGlobalTouchMove, this);
         input.off(Input.EventType.TOUCH_END, this.onGlobalTouchEnd, this);
@@ -169,6 +300,9 @@ export class MainSceneController extends Component {
             if (!this.started) {
                 this.started = true;
                 this.showToast('⏱ 开局计时！红警 3 秒内必须松手装乖！');
+                if (this.currentTheme.hasHotpotAmbience) {
+                    this.audio.startLoopSfx('sfx_hotpot_boil', 0.42);
+                }
             }
             if (!this.level.canInteractWith(rp.cfg.id)) {
                 this.showToast('请先收走前面的高危物品！');
@@ -187,7 +321,11 @@ export class MainSceneController extends Component {
             }
             if (rp.cfg.gesture === GestureType.HOLD) {
                 this.isHolding = true;
+                this.audio.startLoopSfx('sfx_wipe_fan', 0.65);
                 return;
+            }
+            if (rp.cfg.name.includes('猫')) {
+                this.audio.playSfx('sfx_cat_meow', 0.9);
             }
             rp.node.setScale(1.15, 1.15, 1);
             rp.node.setSiblingIndex(rp.node.parent!.children.length - 1);
@@ -233,6 +371,7 @@ export class MainSceneController extends Component {
         this.level.setActiveIllegalAction(null);
         this.setHandsIllegal(false);
         this.clearTargetZoneHighlight();
+        this.audio.stopLoopSfx('sfx_wipe_fan');
 
         if (wasHolding) return;
 
@@ -260,9 +399,15 @@ export class MainSceneController extends Component {
         this.activeProp = null;
         this.isHolding = false;
         this.clearTargetZoneHighlight();
+        this.audio.stopLoopSfx('sfx_wipe_fan');
         rp.node.setScale(1, 1, 1);
         rp.node.active = false;
         this.actingScore += 10;
+
+        if (rp.cfg.id === 'L3_01' || rp.cfg.id === 'L4_01') {
+            this.audio.stopLoopSfx('sfx_hotpot_boil');
+        }
+        this.playPropCompleteSfx(rp.cfg);
 
         // 课本/错题本右滑摊开后，在桌面留下真实摊开的课本实物！
         if (rp.cfg.gesture === GestureType.SWIPE && this.openBookNode) {
@@ -273,6 +418,28 @@ export class MainSceneController extends Component {
         this.setHandsIllegal(false);
         this.refreshPropVisibility();
         this.refreshHud();
+    }
+
+    private playPropCompleteSfx(item: IItemConfig): void {
+        let key: SfxKey = 'sfx_tap_lock';
+        if (item.gesture === GestureType.TAP) {
+            if (item.name.includes('纸条')) key = 'sfx_paper_fold';
+            else if (item.name.includes('火锅') || item.name.includes('电锅')) key = 'sfx_drawer_thud';
+            else key = 'sfx_tap_lock';
+        } else if (item.gesture === GestureType.SWIPE) {
+            key = item.name.includes('拉链') ? 'sfx_zipper' : 'sfx_paper_fold';
+        } else if (item.gesture === GestureType.DRAG) {
+            if (item.targetZoneId === 'ZONE_BAG' || item.targetZoneId === 'ZONE_POUCH') {
+                key = 'sfx_zipper';
+            } else if (item.targetZoneId === 'ZONE_TRASH') {
+                key = this.currentLevelId === 5 ? 'sfx_shredder' : 'sfx_plastic_bag';
+            } else {
+                key = 'sfx_drawer_thud';
+            }
+        } else if (item.gesture === GestureType.HOLD) {
+            key = 'sfx_tap_lock';
+        }
+        this.audio.playSfx(key, 0.85);
     }
 
     private buildSceneUI(): void {
@@ -300,16 +467,16 @@ export class MainSceneController extends Component {
         root.addChild(boardTextHost);
         this.boardTitleLbl = this.addLabel(boardTextHost, 'BoardLbl', '1-1 早自习补救战\n红警3秒内松手装乖！', 22, new Color(245, 255, 245, 240), 295, 180);
 
-        // 3. 班主任探头透明 PNG（精准嵌在背景后门的玻璃窗内！）
+        // 3. 巡视者探头透明 PNG（精准嵌在背景后门的玻璃窗内，按 4 大宇宙动态切换！）
         this.bossImgNode = new Node('BossWindowSprite');
         this.bossImgNode.layer = UI_LAYER;
         this.bossImgNode.addComponent(UITransform).setContentSize(136, 152);
         this.bossImgNode.setPosition(218, 418, 0);
         this.bossImgNode.active = false;
-        const bossSp = this.bossImgNode.addComponent(Sprite);
-        bossSp.sizeMode = Sprite.SizeMode.CUSTOM;
+        this.bossSprite = this.bossImgNode.addComponent(Sprite);
+        this.bossSprite.sizeMode = Sprite.SizeMode.CUSTOM;
         root.addChild(this.bossImgNode);
-        this.loadSpriteFrame('textures/boss/boss_teacher_peek', bossSp);
+        this.loadSpriteFrame('textures/boss/boss_teacher_peek', this.bossSprite);
 
         // 老师台词气泡（位于墙与书桌之间的空旷瓷砖处，不遮挡黑板也不遮挡书桌）
         const bubble = this.makeRectNode('BossBubble', 540, 48, new Color(255, 253, 247, 238));
@@ -325,9 +492,13 @@ export class MainSceneController extends Component {
         root.addChild(this.deskRoot);
 
         // 书桌左边紧贴挂着的实物书包（ZONE_BAG）
-        const bagZone = this.makeSpriteDropZone('ZONE_BAG', 'textures/props/zone_bag', '🎒 书包', -236, -268, 142, 162, new Color(29, 78, 216, 235));
+        const bagRes = this.makeSpriteDropZone('ZONE_BAG', 'textures/props/zone_bag', '🎒 书包', -236, -268, 142, 162, new Color(29, 78, 216, 235));
+        const bagZone = bagRes.node;
+        this.bagZoneLbl = bagRes.label;
         // 书桌右边紧贴挂着的实物垃圾袋（ZONE_TRASH）
-        const trashZone = this.makeSpriteDropZone('ZONE_TRASH', 'textures/props/zone_trash', '🗑️ 垃圾袋', 236, -276, 134, 158, new Color(71, 85, 105, 235));
+        const trashRes = this.makeSpriteDropZone('ZONE_TRASH', 'textures/props/zone_trash', '🗑️ 垃圾袋', 236, -276, 134, 158, new Color(71, 85, 105, 235));
+        const trashZone = trashRes.node;
+        this.trashZoneLbl = trashRes.label;
         // 书桌正下方真实抽屉洞（ZONE_DRAWER，精准贴合背景木桌洞！）
         const drawerZone = new Node('ZONE_DRAWER');
         drawerZone.layer = UI_LAYER;
@@ -337,7 +508,7 @@ export class MainSceneController extends Component {
         dg.fillColor = new Color(35, 20, 10, 70);
         dg.roundRect(-183, -41, 366, 82, 10);
         dg.fill();
-        this.addLabel(drawerZone, 'DrawerLbl', '🗄️ 课桌桌洞（拖入隐藏）', 19, new Color(254, 243, 199, 235), 340, 44);
+        this.drawerZoneLbl = this.addLabel(drawerZone, 'DrawerLbl', '🗄️ 课桌桌洞（拖入隐藏）', 19, new Color(254, 243, 199, 235), 340, 44);
 
         this.deskRoot.addChild(bagZone);
         this.deskRoot.addChild(drawerZone);
@@ -384,10 +555,27 @@ export class MainSceneController extends Component {
         this.timerLbl = this.addLabel(hudBg, 'TimeLbl', '⏱ 55s', 21, new Color(185, 28, 28, 255), 115, 42, -5, 0);
         this.scoreLbl = this.addLabel(hudBg, 'ScoreLbl', '🎭 0', 21, new Color(21, 128, 61, 255), 105, 42, 120, 0);
 
-        const switchBtn = this.makeButton('SwitchLvBtn', '🌍 切关(1-6)', -245, 548, 210, 44, new Color(253, 224, 71, 255), new Color(43, 33, 24, 255), () => {
+        const switchBtn = this.makeButton('SwitchLvBtn', '🌍 切关(1-6)', -250, 548, 200, 44, new Color(253, 224, 71, 255), new Color(43, 33, 24, 255), () => {
+            this.audio.playSfx('sfx_tap_lock', 0.7);
             this.loadLevel((this.currentLevelId % 6) + 1);
         });
         root.addChild(switchBtn);
+
+        const muteText = this.audio.isMuted() ? '🔇 静音' : '🔊 音效';
+        const muteBtn = this.makeButton('MuteBtn', muteText, -74, 548, 134, 44, new Color(255, 253, 247, 245), new Color(43, 33, 24, 255), () => {
+            const nextMuted = !this.audio.isMuted();
+            this.audio.setMuted(nextMuted);
+            this.app.save.setMuted(nextMuted);
+            if (this.muteBtnLbl) {
+                this.muteBtnLbl.string = nextMuted ? '🔇 静音' : '🔊 音效';
+            }
+            if (!nextMuted) {
+                this.audio.playSfx('sfx_tap_lock', 0.75);
+            }
+            this.showToast(nextMuted ? '🔇 已开启静音模式' : '🔊 音效与配音已开启');
+        });
+        this.muteBtnLbl = muteBtn.getChildByName('BtnLbl')?.getComponent(Label) ?? null;
+        root.addChild(muteBtn);
 
         // 8. 右上角双模预警仪（避让微信/抖音胶囊，位于后门玻璃窗正上方）
         const radar = new Node('RadarHud');
@@ -420,7 +608,7 @@ export class MainSceneController extends Component {
         w: number,
         h: number,
         badgeColor: Color
-    ): Node {
+    ): { node: Node; label: Label } {
         const container = new Node(name);
         container.layer = UI_LAYER;
         container.addComponent(UITransform).setContentSize(w, h);
@@ -434,11 +622,11 @@ export class MainSceneController extends Component {
         container.addChild(spNode);
         this.loadSpriteFrame(texPath, sp);
 
-        const badge = this.makeRectNode('ZoneBadge', 124, 32, badgeColor);
+        const badge = this.makeRectNode('ZoneBadge', 128, 32, badgeColor);
         badge.setPosition(0, -h * 0.5 - 12, 0);
-        this.addLabel(badge, 'ZoneLbl', labelText, 18, Color.WHITE, 118, 28);
+        const label = this.addLabel(badge, 'ZoneLbl', labelText, 18, Color.WHITE, 122, 28);
         container.addChild(badge);
-        return container;
+        return { node: container, label };
     }
 
     private buildCartoonHands(root: Node): void {
@@ -490,7 +678,7 @@ export class MainSceneController extends Component {
         if (this.handsCaptionLbl) {
             this.handsCaptionLbl.string = illegal
                 ? `🖐️ 违禁操作中：${itemName}（红警快松手！）`
-                : '✍️ 松手装乖态：双手认真写作业';
+                : this.currentTheme.handsCalmText;
         }
     }
 
@@ -548,16 +736,26 @@ export class MainSceneController extends Component {
 
     public loadLevel(levelId: number): void {
         this.currentLevelId = levelId;
+        this.currentTheme = UNIVERSE_THEMES[levelId] ?? UNIVERSE_THEMES[1];
         this.started = false;
         this.rewindUsed = false;
         this.actingScore = 0;
         this.clutchStops = 0;
         this.activeProp = null;
         this.isHolding = false;
+        this.audio.stopAllLoops();
+        this.audio.stopVoice();
         this.clearTargetZoneHighlight();
         if (this.modalRoot) this.modalRoot.active = false;
         if (this.bossImgNode) this.bossImgNode.active = false;
         if (this.openBookNode) this.openBookNode.active = false;
+
+        // 按 4 大宇宙动态换装背景图、巡视者探头立绘与收纳区文案
+        if (this.bgSprite) this.loadSpriteFrame(this.currentTheme.bgPath, this.bgSprite);
+        if (this.bossSprite) this.loadSpriteFrame(this.currentTheme.bossPath, this.bossSprite);
+        if (this.bagZoneLbl) this.bagZoneLbl.string = this.currentTheme.bagLabel;
+        if (this.drawerZoneLbl) this.drawerZoneLbl.string = this.currentTheme.drawerLabel;
+        if (this.trashZoneLbl) this.trashZoneLbl.string = this.currentTheme.trashLabel;
 
         const base = this.app.startLevel(levelId);
         this.level = new LevelController(base.config, {
@@ -566,6 +764,9 @@ export class MainSceneController extends Component {
                 this.showToast(`✅ 已处理：${item.name} (+10)`);
             },
             onWin: (elapsed) => {
+                this.audio.stopAllLoops();
+                this.audio.playSfx('sfx_win_bell', 0.9);
+                this.audio.playVoice('vo_pass', 0.95);
                 this.app.save.recordLevelWin(levelId, elapsed);
                 const total = this.actingScore + Math.round(this.level.getRemainingTime() * 2);
                 const grade = total >= 160 ? 'S' : total >= 120 ? 'A' : 'B';
@@ -578,8 +779,11 @@ export class MainSceneController extends Component {
                 );
             },
             onFail: (_reason: FailReason, _itemId, tip) => {
+                this.audio.stopAllLoops();
+                this.audio.playSfx('sfx_caught_boom', 0.95);
+                this.audio.playVoice(this.currentTheme.failVoice, 0.98);
                 this.app.platform.vibrateShort();
-                this.showResultModal(false, '😱 社死', '交出来！叫家长！', tip);
+                this.showResultModal(false, '😱 社死', this.currentTheme.failTitle, tip);
             },
         });
 
@@ -715,14 +919,28 @@ export class MainSceneController extends Component {
             this.bossImgNode.setPosition(218, st === TeacherState.INSPECTING ? 422 : 400, 0);
         }
         if (this.bossBubbleLbl) {
-            if (st === TeacherState.YELLOW_WARN) this.bossBubbleLbl.string = '⚠️ 后门玻璃窗有人影靠近！';
+            if (st === TeacherState.YELLOW_WARN) this.bossBubbleLbl.string = this.currentTheme.warnBubble;
             else if (st === TeacherState.RED_ALERT) this.bossBubbleLbl.string = '🚨 红警！3 秒内立刻松手装乖！';
-            else if (st === TeacherState.INSPECTING) this.bossBubbleLbl.string = '👁 老师盯着看呢！双手别动！';
+            else if (st === TeacherState.INSPECTING) this.bossBubbleLbl.string = this.currentTheme.inspectBubble;
             else if (st === TeacherState.FAKE_LEAVE) this.bossBubbleLbl.string = '⚡ 小心杀个回马枪！';
-            else this.bossBubbleLbl.string = '✅ 安全期：把桌上实物收进左边书包 / 桌洞 / 右边垃圾袋！';
+            else this.bossBubbleLbl.string = this.currentTheme.safeBubble;
         }
-        if (st === TeacherState.RED_ALERT) {
+        if (st === TeacherState.YELLOW_WARN) {
+            this.audio.stopLoopSfx('sfx_heartbeat');
+            this.audio.playSfx('sfx_door_creak', 0.72);
+            this.audio.playSfx('sfx_footstep', 0.75);
+        } else if (st === TeacherState.RED_ALERT) {
+            this.audio.playSfx('sfx_footstep', 0.88);
+            this.audio.startLoopSfx('sfx_heartbeat', 0.78);
             this.app.platform.vibrateShort();
+        } else if (st === TeacherState.INSPECTING) {
+            this.audio.stopLoopSfx('sfx_heartbeat');
+            this.audio.playSfx('sfx_door_creak', 0.52);
+        } else if (st === TeacherState.FAKE_LEAVE) {
+            this.audio.stopLoopSfx('sfx_heartbeat');
+            this.audio.playSfx('sfx_footstep', 0.75);
+        } else {
+            this.audio.stopLoopSfx('sfx_heartbeat');
         }
     }
 
@@ -843,15 +1061,15 @@ export class MainSceneController extends Component {
     }
 
     private getZoneShortName(zoneId?: string): string {
-        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return '书包';
-        if (zoneId === 'ZONE_TRASH') return '垃圾袋';
-        return '桌洞';
+        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return this.currentTheme.bagShort;
+        if (zoneId === 'ZONE_TRASH') return this.currentTheme.trashShort;
+        return this.currentTheme.drawerShort;
     }
 
     private getZoneDisplayName(zoneId?: string): string {
-        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return '🎒 左边书包';
-        if (zoneId === 'ZONE_TRASH') return '🗑️ 右边垃圾袋';
-        return '🗄️ 课桌桌洞';
+        if (zoneId === 'ZONE_BAG' || zoneId === 'ZONE_POUCH') return this.currentTheme.bagLabel;
+        if (zoneId === 'ZONE_TRASH') return this.currentTheme.trashLabel;
+        return this.currentTheme.drawerLabel;
     }
 
     private getZonePillBg(zoneId?: string): Color {

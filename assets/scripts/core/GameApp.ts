@@ -12,14 +12,25 @@ export class GameApp {
     readonly platform: IPlatformAdapter;
     readonly save: SaveManager;
     private currentLevel: LevelController | null = null;
+    private onPauseChange?: (paused: boolean) => void;
 
     constructor(adConfig: IPlatformAdConfig = {}) {
         this.platform = createPlatformAdapter(adConfig);
         this.save = new SaveManager(this.platform);
         this.platform.onLifecycleChange(
-            () => this.currentLevel?.setPaused(true),
-            () => this.currentLevel?.setPaused(false)
+            () => {
+                this.currentLevel?.setPaused(true);
+                this.onPauseChange?.(true);
+            },
+            () => {
+                this.currentLevel?.setPaused(false);
+                this.onPauseChange?.(false);
+            }
         );
+    }
+
+    setLifecyclePauseListener(cb: (paused: boolean) => void): void {
+        this.onPauseChange = cb;
     }
 
     startLevel(levelId: number): LevelController {

@@ -19,6 +19,7 @@ const requiredFiles = [
   'assets/scripts/config/LevelConfigs.ts',
   'assets/scripts/core/EventBus.ts',
   'assets/scripts/core/SaveManager.ts',
+  'assets/scripts/core/AudioManager.ts',
   'assets/scripts/core/GameApp.ts',
   'assets/scripts/gameplay/TeacherFSM.ts',
   'assets/scripts/gameplay/LevelController.ts',
@@ -78,3 +79,60 @@ console.log('[PASS] TeacherFSM 状态转移与红警判定完整性检查通过'
 const cocosExe = 'D:/CocosCreator/CocosCreator-v3.8.8/CocosCreator.exe';
 assert.ok(fs.existsSync(cocosExe), `未检测到 CocosCreator.exe: ${cocosExe}`);
 console.log(`[PASS] Cocos Creator 3.8.8 已就绪: ${cocosExe}`);
+
+// 6. 验证全套 20 个音效/配音文件与体积预算（<= 450 KB）
+const audioDir = path.join(root, 'assets/resources/audio');
+const requiredAudio = [
+  'sfx_footstep', 'sfx_door_creak', 'sfx_heartbeat', 'sfx_tap_lock',
+  'sfx_paper_fold', 'sfx_plastic_bag', 'sfx_drawer_thud', 'sfx_zipper',
+  'sfx_wipe_fan', 'sfx_hotpot_boil', 'sfx_cat_meow', 'sfx_shredder',
+  'sfx_caught_boom', 'sfx_win_bell',
+  'vo_caught_teacher', 'vo_hotpot', 'vo_dorm', 'vo_boss', 'vo_mom', 'vo_pass',
+];
+let audioBytes = 0;
+for (const base of requiredAudio) {
+  const candidates = ['.mp3', '.wav', '.ogg'].map((ext) => path.join(audioDir, base + ext));
+  const found = candidates.find((p) => fs.existsSync(p));
+  assert.ok(found, `Missing audio clip: ${base}`);
+  audioBytes += fs.statSync(found).size;
+}
+assert.ok(audioBytes <= 450 * 1024, `Audio assets too large: ${(audioBytes / 1024).toFixed(1)} KB`);
+console.log(`[PASS] 音频系统校验通过（20/20 音效与配音齐全，总计 ${(audioBytes / 1024).toFixed(1)} KB）`);
+
+// 7. 验证 4 大宇宙背景图、4 张巡视者立绘、props AutoAtlas 与引擎模块裁剪
+const requiredArt = [
+  'assets/resources/textures/bg/bg_campus_wide.jpg',
+  'assets/resources/textures/bg/bg_campus_night.jpg',
+  'assets/resources/textures/bg/bg_dorm.jpg',
+  'assets/resources/textures/bg/bg_office.jpg',
+  'assets/resources/textures/bg/bg_home_night.jpg',
+  'assets/resources/textures/boss/boss_teacher_peek.png',
+  'assets/resources/textures/boss/boss_dorm_peek.png',
+  'assets/resources/textures/boss/boss_manager_peek.png',
+  'assets/resources/textures/boss/boss_mom_peek.png',
+  'assets/resources/textures/props/props.pac',
+];
+for (const rel of requiredArt) {
+  assert.ok(fs.existsSync(path.join(root, rel)), `Missing art/atlas asset: ${rel}`);
+}
+const engineCfg = JSON.parse(fs.readFileSync(path.join(root, 'settings/v2/packages/engine.json'), 'utf8'));
+const inc = engineCfg?.modules?.configs?.defaultConfig?.includeModules || [];
+assert.ok(!inc.includes('3d') && !inc.includes('physics-ammo') && !inc.includes('spine-3.8'), 'Engine 3D/physics/spine modules should be trimmed');
+console.log('[PASS] 多宇宙美术（5 背景 + 4 立绘）、AutoAtlas 与 2D 引擎模块裁剪配置通过');
+
+// 8. 验证微信与抖音双端构建包体积均 <= 4.0 MB
+function dirSizeBytes(dir) {
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    total += entry.isDirectory() ? dirSizeBytes(full) : fs.statSync(full).size;
+  }
+  return total;
+}
+for (const target of ['wechatgame', 'bytedance-mini-game']) {
+  const targetDir = path.join(root, 'build', target);
+  assert.ok(fs.existsSync(targetDir), `Missing build target: ${target}`);
+  const mb = dirSizeBytes(targetDir) / (1024 * 1024);
+  assert.ok(mb <= 4.0, `${target} bundle exceeds 4 MB limit: ${mb.toFixed(2)} MB`);
+  console.log(`[PASS] ${target} 包体体积 ${mb.toFixed(2)} MB <= 4.00 MB`);
+}
