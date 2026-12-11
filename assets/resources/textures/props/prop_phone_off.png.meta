@@ -2,16 +2,16 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "27a3c388-73bd-49ae-baef-65fef3557d56",
+  "uuid": "adcf38dc-8180-493c-83af-ae9e59e5b9b9",
   "files": [
-    ".jpg",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "27a3c388-73bd-49ae-baef-65fef3557d56@6c48a",
-      "displayName": "prop_hotpot_open",
+      "uuid": "adcf38dc-8180-493c-83af-ae9e59e5b9b9@6c48a",
+      "displayName": "prop_phone_off",
       "id": "6c48a",
       "name": "texture",
       "userData": {
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "27a3c388-73bd-49ae-baef-65fef3557d56",
+        "imageUuidOrDatabaseUri": "adcf38dc-8180-493c-83af-ae9e59e5b9b9",
         "visible": false
       },
       "ver": "1.0.22",
@@ -36,7 +36,7 @@
   "userData": {
     "type": "texture",
     "fixAlphaTransparencyArtifacts": false,
-    "hasAlpha": false,
-    "redirect": "27a3c388-73bd-49ae-baef-65fef3557d56@6c48a"
+    "hasAlpha": true,
+    "redirect": "adcf38dc-8180-493c-83af-ae9e59e5b9b9@6c48a"
   }
 }

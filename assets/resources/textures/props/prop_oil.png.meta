@@ -2,16 +2,16 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "cbf46135-83cb-4750-8206-d2823b54eadd",
+  "uuid": "4a51485b-eeae-4887-9d4c-fa4b4e1f0ec5",
   "files": [
-    ".jpg",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "cbf46135-83cb-4750-8206-d2823b54eadd@6c48a",
-      "displayName": "boss_teacher_peek",
+      "uuid": "4a51485b-eeae-4887-9d4c-fa4b4e1f0ec5@6c48a",
+      "displayName": "prop_oil",
       "id": "6c48a",
       "name": "texture",
       "userData": {
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "cbf46135-83cb-4750-8206-d2823b54eadd",
+        "imageUuidOrDatabaseUri": "4a51485b-eeae-4887-9d4c-fa4b4e1f0ec5",
         "visible": false
       },
       "ver": "1.0.22",
@@ -36,7 +36,7 @@
   "userData": {
     "type": "texture",
     "fixAlphaTransparencyArtifacts": false,
-    "hasAlpha": false,
-    "redirect": "cbf46135-83cb-4750-8206-d2823b54eadd@6c48a"
+    "hasAlpha": true,
+    "redirect": "4a51485b-eeae-4887-9d4c-fa4b4e1f0ec5@6c48a"
   }
 }
