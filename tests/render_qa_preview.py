@@ -26,20 +26,20 @@ def paste_rgba(base: Image.Image, path: str, cx: float, cy: float, w: int, h: in
     x, y = cc_to_px(cx, cy, w, h)
     base.alpha_composite(im, (x, y))
 
-def render_scene(bg_file, boss_file, hands_file, prop_list, label, boss_y_off=0):
+def render_scene(bg_file, boss_file, hands_file, prop_list, label, boss_x_off=0, boss_y_off=0, desk_y_off=0):
     bg = Image.open(os.path.join(ROOT, "bg", bg_file)).convert("RGBA").resize((W, H), Image.Resampling.LANCZOS)
     d = ImageDraw.Draw(bg, "RGBA")
 
-    # Boss peeking in door window (218, 422 + boss_y_off), 142x156
-    paste_rgba(bg, os.path.join(ROOT, "boss", boss_file), 218, 422 + boss_y_off, 142, 156)
+    # Boss peeking in door window (218 + boss_x_off, 426 + boss_y_off), 142x156
+    paste_rgba(bg, os.path.join(ROOT, "boss", boss_file), 218 + boss_x_off, 426 + boss_y_off, 142, 156)
 
-    # Left hanging bag (-242, -276) & Right trash (242, -280) & Drawer (0, -234)
-    paste_rgba(bg, os.path.join(ROOT, "props", "zone_bag.png"), -242, -276, 138, 156)
-    paste_rgba(bg, os.path.join(ROOT, "props", "zone_trash.png"), 242, -280, 132, 154)
-    dx, dy = cc_to_px(0, -234, 354, 78)
+    # Left hanging bag (-242, -276) & Right trash (242, -280) & Drawer (0, -234) shifted by desk_y_off
+    paste_rgba(bg, os.path.join(ROOT, "props", "zone_bag.png"), -242, -276 + desk_y_off, 138, 156)
+    paste_rgba(bg, os.path.join(ROOT, "props", "zone_trash.png"), 242, -280 + desk_y_off, 132, 154)
+    dx, dy = cc_to_px(0, -234 + desk_y_off, 354, 78)
     d.rounded_rectangle([dx, dy, dx + 354, dy + 78], radius=10, fill=(35, 20, 10, 78))
 
-    # Props at exact 8 DESK_SLOTS (100% inside tabletop, 0 overlap with drawer!)
+    # Props at exact 8 DESK_SLOTS shifted by desk_y_off
     slots = [
         (-124, -46), (0, -46), (124, -46),
         (-148, -100), (0, -100), (148, -100),
@@ -47,6 +47,7 @@ def render_scene(bg_file, boss_file, hands_file, prop_list, label, boss_y_off=0)
     ]
     for i, prop_png in enumerate(prop_list):
         sx, sy = slots[i % len(slots)]
+        sy += desk_y_off
         paste_rgba(bg, os.path.join(ROOT, "props", prop_png), sx, sy + 6, 76, 76)
         px, py = cc_to_px(sx, sy - 32, 86, 20)
         d.rounded_rectangle([px, py, px + 86, py + 20], radius=8, fill=(220, 38, 38, 220) if i < 3 else (30, 41, 59, 200))
@@ -76,19 +77,19 @@ def render_scene(bg_file, boss_file, hands_file, prop_list, label, boss_y_off=0)
 panels = [
     render_scene("bg_campus_wide.jpg", "boss_teacher_peek.png", "hands_write.png",
                  ["prop_phone_on.png", "prop_earphone.png", "prop_manga.png", "prop_snack.png", "prop_note.png"],
-                 "L1 Campus Day (AI BG+Boss+Hands)"),
+                 "L1 Campus Day (AI)"),
     render_scene("bg_campus_night.jpg", "boss_teacher_peek.png", "hands_write.png",
-                 ["prop_hotpot_open.png", "prop_phone_on.png", "prop_console.png", "prop_earphone.png", "prop_oil.png", "prop_note.png", "prop_smoke.png"],
-                 "L3 Night Hotpot (7 props 0-overlap)"),
+                 ["prop_hotpot_lid.png", "prop_phone_dict.png", "prop_console.png", "prop_earphone.png", "prop_oil.png", "prop_note.png", "prop_smoke.png"],
+                 "L3 Night Hotpot (Lid+Dict)"),
     render_scene("bg_dorm.jpg", "boss_dorm_peek.png", "hands_write.png",
                  ["prop_hotpot_open.png", "prop_dryer.png", "prop_cat.png", "prop_console.png", "prop_snack.png"],
-                 "L4 Dorm (AI BG+Auntie+Hands)", boss_y_off=-24),
+                 "L4 Dorm (AI)", boss_x_off=-2, boss_y_off=-66, desk_y_off=-28),
     render_scene("bg_office.jpg", "boss_manager_peek.png", "hands_type.png",
-                 ["prop_monitor_shop.png", "prop_phone_on.png", "prop_coffee.png", "prop_note.png"],
-                 "L5 Office (Type Hands)"),
+                 ["prop_monitor_excel.png", "prop_phone_on.png", "prop_coffee.png", "prop_note.png"],
+                 "L5 Office (AI+Excel)", boss_x_off=-6, boss_y_off=-92, desk_y_off=-30),
     render_scene("bg_home_night.jpg", "boss_mom_peek.png", "hands_sleep.png",
                  ["prop_phone_hot.png", "prop_earphone.png", "prop_console.png", "prop_snack.png"],
-                 "L6 Home 2AM (Sleep Hands)"),
+                 "L6 Home 2AM (AI Mom)", boss_x_off=-2, boss_y_off=-66, desk_y_off=-28),
 ]
 
 # Arrange 5 panels in 1 horizontal strip (5 * 300 x 534 = 1500 x 534)

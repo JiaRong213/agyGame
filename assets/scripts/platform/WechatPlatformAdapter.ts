@@ -4,10 +4,14 @@ interface WechatMiniGameGlobal {
     getStorageSync(key: string): string;
     setStorageSync(key: string, data: string): void;
     vibrateShort?(options?: { type?: 'light' | 'medium' | 'heavy' }): void;
-    getWindowInfo?(): { safeArea?: { top: number; bottom: number }; screenHeight?: number };
+    getWindowInfo?(): { safeArea?: { top: number; bottom: number }; windowWidth?: number; windowHeight?: number; screenHeight?: number };
     getMenuButtonBoundingClientRect?(): { bottom: number };
     onHide?(cb: () => void): void;
     onShow?(cb: () => void): void;
+    onAudioInterruptionBegin?(cb: () => void): void;
+    onAudioInterruptionEnd?(cb: () => void): void;
+    showShareMenu?(opt: { withShareTicket?: boolean; menus?: string[] }): void;
+    onShareAppMessage?(cb: () => { title: string; query?: string }): void;
     shareAppMessage?(opt: { title: string; query?: string }): void;
     reportEvent?(eventName: string, data: Record<string, string | number>): void;
     createRewardedVideoAd?(options: { adUnitId: string }): {
@@ -29,6 +33,19 @@ export class WechatPlatformAdapter implements IPlatformAdapter {
 
     constructor(adUnitMap: Record<string, string> = {}) {
         this.adUnitMap = adUnitMap;
+        this.enableShareMenu();
+    }
+
+    private enableShareMenu(): void {
+        try {
+            this.wx?.showShareMenu?.({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
+            this.wx?.onShareAppMessage?.(() => ({
+                title: '班主任就在后门玻璃窗！你能 3 秒停手装乖不露馅吗？',
+                query: 'from=menu',
+            }));
+        } catch {
+            // ignore
+        }
     }
 
     private get wx(): WechatMiniGameGlobal | undefined {
@@ -56,13 +73,19 @@ export class WechatPlatformAdapter implements IPlatformAdapter {
         try {
             const win = this.wx?.getWindowInfo?.();
             const menu = this.wx?.getMenuButtonBoundingClientRect?.();
-            const top = win?.safeArea?.top ?? 44;
-            const bottom = win?.screenHeight && win?.safeArea
-                ? Math.max(0, win.screenHeight - win.safeArea.bottom)
-                : 34;
-            return { top, bottom, capsuleBottom: (menu?.bottom ?? 84) + 12 };
+            const winW = Math.max(320, win?.windowWidth ?? 375);
+            const scale = 750 / winW; // 换算为 750 宽设计坐标，彻底避免真机胶囊遮挡
+            const topCss = win?.safeArea?.top ?? 44;
+            const winH = win?.windowHeight ?? win?.screenHeight ?? 812;
+            const bottomCss = win?.safeArea ? Math.max(0, winH - win.safeArea.bottom) : 34;
+            const capsuleBottomCss = (menu?.bottom ?? 84) + 10;
+            return {
+                top: Math.round(topCss * scale),
+                bottom: Math.round(bottomCss * scale),
+                capsuleBottom: Math.round(capsuleBottomCss * scale),
+            };
         } catch {
-            return { top: 44, bottom: 34, capsuleBottom: 96 };
+            return { top: 88, bottom: 68, capsuleBottom: 188 };
         }
     }
 
@@ -110,6 +133,8 @@ export class WechatPlatformAdapter implements IPlatformAdapter {
     onLifecycleChange(onHide: () => void, onShow: () => void): void {
         this.wx?.onHide?.(onHide);
         this.wx?.onShow?.(onShow);
+        this.wx?.onAudioInterruptionBegin?.(onHide);
+        this.wx?.onAudioInterruptionEnd?.(onShow);
     }
 
     shareChallenge(title: string, query = ''): void {

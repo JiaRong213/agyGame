@@ -4,7 +4,7 @@ interface DouyinMiniGameGlobal {
     getStorageSync(key: string): string;
     setStorageSync(key: string, data: string): void;
     vibrateShort?(options?: { type?: 'light' | 'medium' | 'heavy' }): void;
-    getSystemInfoSync?(): { safeArea?: { top: number; bottom: number }; screenHeight?: number };
+    getSystemInfoSync?(): { safeArea?: { top: number; bottom: number }; windowWidth?: number; windowHeight?: number; screenHeight?: number };
     getMenuButtonBoundingClientRect?(): { bottom: number };
     onHide?(cb: () => void): void;
     onShow?(cb: () => void): void;
@@ -60,13 +60,19 @@ export class DouyinPlatformAdapter implements IPlatformAdapter {
         try {
             const sys = this.tt?.getSystemInfoSync?.();
             const menu = this.tt?.getMenuButtonBoundingClientRect?.();
-            const top = sys?.safeArea?.top ?? 44;
-            const bottom = sys?.screenHeight && sys?.safeArea
-                ? Math.max(0, sys.screenHeight - sys.safeArea.bottom)
-                : 34;
-            return { top, bottom, capsuleBottom: (menu?.bottom ?? 84) + 12 };
+            const winW = Math.max(320, sys?.windowWidth ?? 375);
+            const scale = 750 / winW; // 换算为 750 宽设计坐标
+            const topCss = sys?.safeArea?.top ?? 44;
+            const winH = sys?.windowHeight ?? sys?.screenHeight ?? 812;
+            const bottomCss = sys?.safeArea ? Math.max(0, winH - sys.safeArea.bottom) : 34;
+            const capsuleBottomCss = (menu?.bottom ?? 84) + 10;
+            return {
+                top: Math.round(topCss * scale),
+                bottom: Math.round(bottomCss * scale),
+                capsuleBottom: Math.round(capsuleBottomCss * scale),
+            };
         } catch {
-            return { top: 44, bottom: 34, capsuleBottom: 96 };
+            return { top: 88, bottom: 68, capsuleBottom: 188 };
         }
     }
 
@@ -116,14 +122,23 @@ export class DouyinPlatformAdapter implements IPlatformAdapter {
     }
 
     private lastVideoPath = '';
+    private recorderBound = false;
+    private pendingStopResolver: ((videoPath: string) => void) | null = null;
 
     startScreenRecord(maxDurationSec = 30): void {
         try {
             const rec = this.tt?.getGameRecorderManager?.();
             if (!rec) return;
-            rec.onStop((res) => {
-                this.lastVideoPath = res?.videoPath ?? '';
-            });
+            this.lastVideoPath = '';
+            if (!this.recorderBound) {
+                this.recorderBound = true;
+                rec.onStop((res) => {
+                    this.lastVideoPath = res?.videoPath ?? '';
+                    const resolver = this.pendingStopResolver;
+                    this.pendingStopResolver = null;
+                    resolver?.(this.lastVideoPath);
+                });
+            }
             rec.start({ duration: maxDurationSec });
         } catch {
             // ignore
@@ -133,17 +148,38 @@ export class DouyinPlatformAdapter implements IPlatformAdapter {
     async stopAndShareRecord(title: string): Promise<boolean> {
         try {
             const rec = this.tt?.getGameRecorderManager?.();
-            rec?.stop();
-            if (this.tt?.shareAppMessage && this.lastVideoPath) {
+            let videoPath = this.lastVideoPath;
+            if (rec && !videoPath) {
+                videoPath = await new Promise<string>((resolve) => {
+                    const timer = setTimeout(() => {
+                        this.pendingStopResolver = null;
+                        resolve(this.lastVideoPath);
+                    }, 2200);
+                    this.pendingStopResolver = (path) => {
+                        clearTimeout(timer);
+                        resolve(path);
+                    };
+                    try {
+                        rec.stop();
+                    } catch {
+                        clearTimeout(timer);
+                        this.pendingStopResolver = null;
+                        resolve('');
+                    }
+                });
+            }
+            if (this.tt?.shareAppMessage && videoPath) {
                 this.tt.shareAppMessage({
                     channel: 'video',
                     title,
-                    extra: { videoPath: this.lastVideoPath },
+                    extra: { videoPath },
                 });
                 return true;
             }
+            this.shareChallenge(title);
             return false;
         } catch {
+            this.shareChallenge(title);
             return false;
         }
     }

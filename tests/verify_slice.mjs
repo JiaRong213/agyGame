@@ -80,13 +80,13 @@ const cocosExe = 'D:/CocosCreator/CocosCreator-v3.8.8/CocosCreator.exe';
 assert.ok(fs.existsSync(cocosExe), `未检测到 CocosCreator.exe: ${cocosExe}`);
 console.log(`[PASS] Cocos Creator 3.8.8 已就绪: ${cocosExe}`);
 
-// 6. 验证全套 21 个音效/配音/潜行BGM文件与体积预算（<= 480 KB）
+// 6. 验证全套 24 个音效/配音/潜行BGM文件与体积预算（<= 500 KB）
 const audioDir = path.join(root, 'assets/resources/audio');
 const requiredAudio = [
   'sfx_footstep', 'sfx_door_creak', 'sfx_heartbeat', 'sfx_tap_lock',
   'sfx_paper_fold', 'sfx_plastic_bag', 'sfx_drawer_thud', 'sfx_zipper',
   'sfx_wipe_fan', 'sfx_hotpot_boil', 'sfx_cat_meow', 'sfx_shredder',
-  'sfx_caught_boom', 'sfx_win_bell', 'bgm_sneak',
+  'sfx_caught_boom', 'sfx_win_bell', 'sfx_tick', 'sfx_combo', 'sfx_wrong', 'bgm_sneak',
   'vo_caught_teacher', 'vo_hotpot', 'vo_dorm', 'vo_boss', 'vo_mom', 'vo_pass',
 ];
 let audioBytes = 0;
@@ -96,10 +96,10 @@ for (const base of requiredAudio) {
   assert.ok(found, `Missing audio clip: ${base}`);
   audioBytes += fs.statSync(found).size;
 }
-assert.ok(audioBytes <= 480 * 1024, `Audio assets too large: ${(audioBytes / 1024).toFixed(1)} KB`);
-console.log(`[PASS] 音频系统校验通过（21/21 音效、配音与潜行BGM齐全，总计 ${(audioBytes / 1024).toFixed(1)} KB）`);
+assert.ok(audioBytes <= 500 * 1024, `Audio assets too large: ${(audioBytes / 1024).toFixed(1)} KB`);
+console.log(`[PASS] 音频系统校验通过（24/24 音效、配音与潜行BGM齐全，总计 ${(audioBytes / 1024).toFixed(1)} KB）`);
 
-// 7. 验证 4 大宇宙背景图、4 张巡视者立绘、3 套双手贴图、props AutoAtlas 与引擎模块裁剪
+// 7. 验证 4 大宇宙背景图、4 张巡视者立绘、3 套双手、3 张多态道具、AutoAtlas、合规开屏与引擎裁剪
 const requiredArt = [
   'assets/resources/textures/bg/bg_campus_wide.jpg',
   'assets/resources/textures/bg/bg_campus_night.jpg',
@@ -113,6 +113,9 @@ const requiredArt = [
   'assets/resources/textures/hands/hands_write.png',
   'assets/resources/textures/hands/hands_type.png',
   'assets/resources/textures/hands/hands_sleep.png',
+  'assets/resources/textures/props/prop_monitor_excel.png',
+  'assets/resources/textures/props/prop_hotpot_lid.png',
+  'assets/resources/textures/props/prop_phone_dict.png',
   'assets/resources/textures/props/props.pac',
 ];
 for (const rel of requiredArt) {
@@ -120,11 +123,21 @@ for (const rel of requiredArt) {
 }
 assert.ok(fsmSource.includes('warnedHighItemIds'), 'TeacherFSM 应包含首轮高危预警博弈机制');
 const mainCtrlSource = fs.readFileSync(path.join(root, 'assets/scripts/cocos/MainSceneController.ts'), 'utf8');
-assert.ok(mainCtrlSource.includes('computePropSlots') && mainCtrlSource.includes('openLevelSelect'), 'MainSceneController 应包含 8 槽位防重叠与 4 大宇宙选关面板');
+assert.ok(
+  mainCtrlSource.includes('computePropSlots') &&
+    mainCtrlSource.includes('openLevelSelect') &&
+    mainCtrlSource.includes('健康游戏忠告') &&
+    mainCtrlSource.includes('CADPA 12+'),
+  'MainSceneController 应包含防重叠布局、选关墙、健康游戏忠告与 CADPA 12+ 合规弹窗'
+);
+const wxAdapterSrc = fs.readFileSync(path.join(root, 'assets/scripts/platform/WechatPlatformAdapter.ts'), 'utf8');
+assert.ok(wxAdapterSrc.includes('showShareMenu') && wxAdapterSrc.includes('750 / winW'), '微信适配层应包含转发菜单与 750 设计像素换算');
+const dyAdapterSrc = fs.readFileSync(path.join(root, 'assets/scripts/platform/DouyinPlatformAdapter.ts'), 'utf8');
+assert.ok(dyAdapterSrc.includes('pendingStopResolver') && dyAdapterSrc.includes('750 / winW'), '抖音适配层应包含异步录屏分享等待与 750 设计像素换算');
 const engineCfg = JSON.parse(fs.readFileSync(path.join(root, 'settings/v2/packages/engine.json'), 'utf8'));
 const inc = engineCfg?.modules?.configs?.defaultConfig?.includeModules || [];
 assert.ok(!inc.includes('3d') && !inc.includes('physics-ammo') && !inc.includes('spine-3.8'), 'Engine 3D/physics/spine modules should be trimmed');
-console.log('[PASS] 多宇宙美术（5 背景 + 4 立绘 + 3 双手）、防重叠布局、选关墙、AutoAtlas 与 2D 引擎模块裁剪通过');
+console.log('[PASS] 全套美术（5 背景 + 4 AI立绘 + 3 双手 + 26 道具合图）、合规开屏、双端适配与 2D 裁剪通过');
 
 // 8. 验证微信与抖音双端构建包体积均 <= 4.0 MB
 function dirSizeBytes(dir) {

@@ -4,7 +4,8 @@
   "description": "《老师就在我后面》Cocos Creator 3.8.x + TypeScript 双平台小游戏（抖音 + 微信）",
   "private": true,
   "scripts": {
-    "test": "node tests/verify_slice.mjs && node tests/test_gameplay_sim.mjs && node tests/verify_wechat_boot.mjs"
+    "test": "node tests/verify_slice.mjs && node tests/test_gameplay_sim.mjs && node tests/verify_wechat_boot.mjs",
+    "build:all": "node tests/build_all.mjs"
   },
   "creator": {
     "version": "3.8.8"

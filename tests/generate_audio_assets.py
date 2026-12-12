@@ -211,6 +211,28 @@ def gen_sfx() -> None:
         y += bell * 0.42
     write_wav(os.path.join(OUT_DIR, "sfx_win_bell.wav"), y, SR_SFX)
 
+    # 15a. sfx_tick (0.09s) - crisp urgent 3-2-1 countdown tick
+    n = int(0.09 * SR_SFX)
+    t = np.arange(n) / SR_SFX
+    tick = (np.sin(2 * np.pi * 1380 * t) * 0.7 + np.sin(2 * np.pi * 2760 * t) * 0.35) * np.exp(-t * 90)
+    write_wav(os.path.join(OUT_DIR, "sfx_tick.wav"), tick, SR_SFX)
+
+    # 15b. sfx_combo (0.24s) - bright ascending two-note combo sparkle
+    n = int(0.24 * SR_SFX)
+    t = np.arange(n) / SR_SFX
+    c_a = np.sin(2 * np.pi * 880 * t) * np.exp(-t * 20) * (t < 0.11)
+    dt2 = np.maximum(0.0, t - 0.075)
+    c_b = (np.sin(2 * np.pi * 1318.5 * dt2) + 0.35 * np.sin(2 * np.pi * 2637 * dt2)) * np.exp(-dt2 * 18) * (t >= 0.075)
+    write_wav(os.path.join(OUT_DIR, "sfx_combo.wav"), (c_a + c_b) * 0.72, SR_SFX)
+
+    # 15c. sfx_wrong (0.26s) - comical soft downward boing when dropped in wrong zone
+    n = int(0.26 * SR_SFX)
+    t = np.arange(n) / SR_SFX
+    fw = 320 * np.exp(-t * 3.8) + 125
+    ph = 2 * np.pi * np.cumsum(fw) / SR_SFX
+    wrong = (0.75 * np.sin(ph) + 0.35 * np.sin(2 * ph)) * np.exp(-t * 9.5)
+    write_wav(os.path.join(OUT_DIR, "sfx_wrong.wav"), wrong * 0.8, SR_SFX)
+
     # 15. bgm_sneak (3.20s seamless loop at 11025 Hz, ~68 KB -> compact 8000 Hz ~50 KB)
     # Playful tiptoe stealth pizzicato bass + subtle woodblock ticks (120 BPM = 0.5s/beat, 8 half-beats = 2.0s or 12 = 3.0s)
     sr_bgm = 8000

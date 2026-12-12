@@ -15,6 +15,9 @@ export type SfxKey =
     | 'sfx_shredder'
     | 'sfx_caught_boom'
     | 'sfx_win_bell'
+    | 'sfx_tick'
+    | 'sfx_combo'
+    | 'sfx_wrong'
     | 'bgm_sneak';
 
 export type VoiceKey =
@@ -38,6 +41,9 @@ const CORE_PRELOAD_KEYS: AudioKey[] = [
     'sfx_heartbeat',
     'sfx_caught_boom',
     'sfx_win_bell',
+    'sfx_tick',
+    'sfx_combo',
+    'sfx_wrong',
     'bgm_sneak',
 ];
 
